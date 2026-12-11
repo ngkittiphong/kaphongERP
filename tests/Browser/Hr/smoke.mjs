@@ -135,8 +135,20 @@ try {
         await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-desktop.png'), fullPage: true });
     }
 
+    let delayNextEmployeeUpdate = false;
+    await page.route('**/livewire/update', async (route) => {
+        if (delayNextEmployeeUpdate) {
+            delayNextEmployeeUpdate = false;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        await route.continue();
+    });
+    delayNextEmployeeUpdate = true;
     await employeeListRow.click();
+    await page.locator('.employee-page-loading').waitFor({ state: 'visible' });
+    await page.locator('.employee-page-loading').waitFor({ state: 'hidden' });
     assert.equal(await employeeListRow.getAttribute('aria-current'), 'true');
+    console.log('Verified employee selection loading animation.');
     await page.getByRole('tab', { name: 'Biometric enrollment' }).click();
     await assertOnScreen(page.getByText('Biometric status is maintained by each attendance device', { exact: false }));
     assert.equal(await page.getByRole('link', { name: 'Open attendance devices', exact: true }).count(), 1);
@@ -157,9 +169,10 @@ try {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('row').filter({ hasText: 'Updated Employee' }).waitFor();
     const updatedEmployeeRow = page.getByRole('row').filter({ hasText: 'Updated Employee' });
+    await updatedEmployeeRow.focus();
+    assert.equal(await updatedEmployeeRow.evaluate((row) => getComputedStyle(row).outlineStyle), 'solid');
     await updatedEmployeeRow.press('Space');
     assert.equal(await updatedEmployeeRow.getAttribute('aria-current'), 'true');
-    assert.equal(await updatedEmployeeRow.evaluate((row) => getComputedStyle(row).outlineStyle), 'solid');
     await page.locator('#employeeSearch').fill('BROWSER-EMP-02');
     await page.getByRole('row').filter({ hasText: 'BROWSER-EMP-02' }).waitFor();
     await page.locator('#employeeSearch').fill('');

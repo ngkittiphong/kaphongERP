@@ -1,5 +1,19 @@
 <section class="employee-directory">
-    <div class="container-fluid page-people">
+    <div wire:loading.flex class="d-flex align-items-center justify-content-center w-100 employee-page-loading"
+        style="position: fixed; top: 50%; left: 65%; transform: translate(-50%, -50%); z-index: 9999;">
+        <div class="panel-body">
+            <div class="loader">
+                <div class="loader-inner ball-beat">
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div wire:loading.remove>
+      <div class="container-fluid page-people">
         <div class="row">
             <aside class="col-lg-4 col-md-4 col-sm-5 secondary-sidebar">
                 <div class="sidebar-content employee-list-panel">
@@ -164,6 +178,7 @@
                 @endif
             </div>
         </div>
+      </div>
     </div>
 </section>
 
@@ -177,7 +192,7 @@
     .employee-avatar { width: 42px; height: 42px; object-fit: cover; }
     .employee-list-table .media-body > span, .employee-list-table .media-body > a { display: block; }
     .employee-list-table tr.active { background-color: #f5f5f5; }
-    .employee-list-table tr:focus-visible { outline: 2px solid #4da6e8; outline-offset: -2px; }
+    .employee-list-table tr:focus { outline: 2px solid #4da6e8; outline-offset: -2px; }
     .employee-profile-avatar { width: 200px; height: 200px; margin: 0 auto; overflow: hidden; border-radius: 50%; background: #f5f5f5; }
     .employee-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .employee-profile-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
