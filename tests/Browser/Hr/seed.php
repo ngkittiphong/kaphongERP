@@ -6,6 +6,7 @@ use App\Models\Hr\Device;
 use App\Models\Hr\DeviceEmployee;
 use App\Models\Hr\Employee;
 use App\Models\User;
+use App\Models\UserProfile;
 use App\Services\Hr\AttendanceIngestor;
 use Carbon\CarbonImmutable;
 use Database\Seeders\HrPermissionSeeder;
@@ -51,8 +52,16 @@ $admin = User::query()->create([
 ]);
 $rootRole = Role::findOrCreate('super_admin', 'web');
 $dashboardPermission = Permission::findOrCreate('menu.dashboard', 'web');
+$userManagementPermission = Permission::findOrCreate('menu.user_management', 'web');
 $rootRole->givePermissionTo($dashboardPermission);
+$admin->givePermissionTo($userManagementPermission);
 $admin->assignRole($rootRole);
+UserProfile::query()->create([
+    'user_id' => $admin->id,
+    'fullname_th' => 'ผู้ดูแลทดสอบ',
+    'fullname_en' => 'Browser Administrator',
+    'nickname' => 'Browser Admin',
+]);
 
 $company = Company::query()->create([
     'company_name_en' => 'HR Browser Company', 'company_name_th' => 'บริษัททดสอบ', 'tax_no' => 'browser-test',
@@ -72,6 +81,19 @@ $viewer = User::query()->create([
 ]);
 $viewer->givePermissionTo($dashboardPermission, 'hr.attendance.view', 'hr.reports.view');
 DB::table('hr_branch_access')->insert(['user_id' => $viewer->id, 'branch_id' => $branch->id]);
+
+$employeeViewer = User::query()->create([
+    'username' => 'hr-browser-employee-viewer',
+    'email' => 'hr-browser-employee-viewer@example.test',
+    'password' => $password,
+    'user_status_id' => 1,
+    'user_type_id' => 1,
+]);
+$employeeViewer->givePermissionTo(
+    Permission::findOrCreate('menu.dashboard', 'web'),
+    Permission::findOrCreate('hr.employees.view', 'web'),
+);
+DB::table('hr_branch_access')->insert(['user_id' => $employeeViewer->id, 'branch_id' => $branch->id]);
 
 $employee = Employee::query()->create([
     'company_id' => $company->id, 'branch_id' => $branch->id, 'employee_code' => 'BROWSER-EMP-01',

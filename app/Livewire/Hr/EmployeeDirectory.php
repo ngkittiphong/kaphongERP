@@ -22,6 +22,10 @@ class EmployeeDirectory extends Component
 
     public ?int $employeeId = null;
 
+    public ?int $selectedEmployeeId = null;
+
+    public string $activeTab = 'profile';
+
     public ?int $branchId = null;
 
     public ?int $departmentId = null;
@@ -66,6 +70,22 @@ class EmployeeDirectory extends Component
         $this->resetPage();
     }
 
+    public function selectEmployee(int $id, HrScope $scope): void
+    {
+        $employee = $this->visibleEmployees($scope)->findOrFail($id);
+        $this->selectedEmployeeId = $employee->id;
+        $this->activeTab = 'profile';
+        $this->showForm = false;
+    }
+
+    public function selectTab(string $tab): void
+    {
+        abort_unless(in_array($tab, ['profile', 'employment', 'biometric', 'devices', 'attendance', 'activity'], true), 404);
+        abort_if($tab === 'attendance' && ! auth()->user()->can('hr.attendance.view'), 403);
+        abort_if($tab === 'devices' && ! auth()->user()->can('hr.devices.view'), 403);
+        $this->activeTab = $tab;
+    }
+
     public function startCreate(): void
     {
         abort_unless(auth()->user()->can('hr.employees.manage'), 403);
@@ -77,6 +97,7 @@ class EmployeeDirectory extends Component
     {
         abort_unless(auth()->user()->can('hr.employees.manage'), 403);
         $employee = $this->visibleEmployees($scope)->findOrFail($id);
+        $this->selectedEmployeeId = $employee->id;
         $this->employeeId = $employee->id;
         $this->branchId = $employee->branch_id;
         $this->departmentId = $employee->department_id;
@@ -120,8 +141,9 @@ class EmployeeDirectory extends Component
 
         $newPhotoPath = $this->photo?->store('hr/employees', 'local');
         $oldPhotoPath = null;
+        $savedEmployeeId = null;
         try {
-            DB::transaction(function () use ($scope, $audit, $branch, $newPhotoPath, &$oldPhotoPath) {
+            DB::transaction(function () use ($scope, $audit, $branch, $newPhotoPath, &$oldPhotoPath, &$savedEmployeeId) {
                 $employee = $this->employeeId
                     ? $this->visibleEmployees($scope)->lockForUpdate()->findOrFail($this->employeeId)
                     : new Employee;
@@ -143,6 +165,7 @@ class EmployeeDirectory extends Component
                     'photo_path' => $newPhotoPath ?? $employee->photo_path,
                 ]);
                 $employee->save();
+                $savedEmployeeId = $employee->id;
                 $audit->write(auth()->user(), $creating ? 'employee.create' : 'employee.update', 'employee',
                     $employee->id, $employee->company_id, $employee->branch_id);
             });
@@ -156,6 +179,8 @@ class EmployeeDirectory extends Component
             Storage::disk('local')->delete($oldPhotoPath);
         }
         $this->resetForm();
+        $this->selectedEmployeeId = $savedEmployeeId;
+        $this->activeTab = 'profile';
         session()->flash('hr_status', __('hr-employee.saved'));
     }
 
@@ -171,6 +196,9 @@ class EmployeeDirectory extends Component
         if ($employee->photo_path) {
             Storage::disk('local')->delete($employee->photo_path);
         }
+        if ($this->selectedEmployeeId === $employee->id) {
+            $this->selectedEmployeeId = null;
+        }
     }
 
     public function render(HrScope $scope)
@@ -181,7 +209,7 @@ class EmployeeDirectory extends Component
         $positions = $scope->forCompanies(Position::query(), auth()->user())->whereIn('company_id', $companyIds)->active()->orderBy('title_en')->get();
         $users = User::query()->select(['id', 'username', 'email'])->orderBy('username')->get();
         $employees = $this->visibleEmployees($scope)
-            ->with(['branch', 'department', 'position'])
+            ->with(['branch', 'department', 'position', 'user.profile'])
             ->when($this->filterBranchId, fn (Builder $query) => $query->where('branch_id', $this->filterBranchId))
             ->when($this->filterDepartmentId, fn (Builder $query) => $query->where('department_id', $this->filterDepartmentId))
             ->when($this->filterStatus !== '', fn (Builder $query) => $query->where('employment_status', $this->filterStatus))
@@ -193,7 +221,29 @@ class EmployeeDirectory extends Component
             }))
             ->orderBy('employee_code')->paginate(20);
 
-        return view('livewire.hr.employee-directory', compact('branches', 'departments', 'positions', 'users', 'employees'))
+        $selectedEmployee = $this->selectedEmployeeId
+            ? $this->visibleEmployees($scope)->with(['branch', 'department', 'position', 'user.profile'])->find($this->selectedEmployeeId)
+            : null;
+        $selectedEmployee ??= $employees->first();
+        if ($selectedEmployee) {
+            $this->selectedEmployeeId = $selectedEmployee->id;
+        }
+
+        $deviceMappings = $selectedEmployee && auth()->user()->can('hr.devices.view')
+            ? $selectedEmployee->deviceMappings()->with('device')
+                ->whereHas('device', fn (Builder $query) => $scope->forBranches($query, auth()->user()))->get()
+            : collect();
+
+        $attendanceDays = $selectedEmployee && auth()->user()->can('hr.attendance.view')
+            ? app(\App\Services\Hr\AttendanceQueries::class)->days(auth()->user())->where('employee_id', $selectedEmployee->id)
+                ->orderByDesc('work_date')->limit(10)->get()
+            : collect();
+        $auditEntries = $selectedEmployee
+            ? DB::table('hr_audit_entries')->where('subject_type', 'employee')->where('subject_id', $selectedEmployee->id)
+                ->orderByDesc('created_at')->limit(10)->get()
+            : collect();
+
+        return view('livewire.hr.employee-directory', compact('branches', 'departments', 'positions', 'users', 'employees', 'selectedEmployee', 'deviceMappings', 'attendanceDays', 'auditEntries'))
             ->layout('components.hr-layout', ['title' => __('hr-employee.employees')]);
     }
 

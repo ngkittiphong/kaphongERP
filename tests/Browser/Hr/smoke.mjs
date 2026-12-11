@@ -114,7 +114,63 @@ try {
     assert.equal(new URL(anonymousReport.headers().location, baseUrl).pathname, '/user/login');
 
     await signIn(page, 'hr-browser-admin');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const userManagementResponse = await page.goto(new URL('/menu/menu_user', baseUrl).href);
+    assert.equal(userManagementResponse.status(), 200);
+    await page.locator('.page-people table').waitFor({ state: 'visible' });
+    const referenceUser = page.getByRole('row').filter({ hasText: 'Browser Admin' });
+    await referenceUser.click();
+    await page.getByText('User details', { exact: true }).waitFor({ state: 'visible', timeout: 8000 });
+    if (process.env.HR_BROWSER_ARTIFACTS) {
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'user-management-desktop.png'), fullPage: true });
+    }
+
     await checkHrPages(page, { width: 2560, height: 840 }, true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(new URL('/hr/employees', baseUrl).href);
+    const employeeListRow = page.getByRole('row').filter({ hasText: 'BROWSER-EMP-01' });
+    await assertOnScreen(employeeListRow);
+    if (process.env.HR_BROWSER_ARTIFACTS) {
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-desktop.png'), fullPage: true });
+    }
+
+    await employeeListRow.click();
+    assert.equal(await employeeListRow.getAttribute('aria-current'), 'true');
+    await page.getByRole('tab', { name: 'Biometric enrollment' }).click();
+    await assertOnScreen(page.getByText('Biometric status is maintained by each attendance device', { exact: false }));
+    await page.getByRole('tab', { name: 'Device assignment' }).click();
+    await page.getByRole('tab', { name: 'Attendance' }).click();
+    await page.getByRole('tab', { name: 'Activity log' }).click();
+    await page.getByRole('tab', { name: 'Profile' }).click();
+
+    await page.getByRole('button', { name: 'Add employee', exact: true }).click();
+    await page.locator('#employeeCode').fill('BROWSER-EMP-02');
+    await page.locator('#firstNameEn').fill('New');
+    await page.locator('#lastNameEn').fill('Employee');
+    await page.locator('#branchId').selectOption({ label: 'Browser Branch' });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('row').filter({ hasText: 'BROWSER-EMP-02' }).waitFor();
+    await page.getByRole('button', { name: 'Edit employee', exact: true }).click();
+    await page.locator('#firstNameEn').fill('Updated');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('row').filter({ hasText: 'Updated Employee' }).waitFor();
+    await page.locator('#employeeSearch').fill('BROWSER-EMP-02');
+    await page.getByRole('row').filter({ hasText: 'BROWSER-EMP-02' }).waitFor();
+    await page.locator('#employeeSearch').fill('');
+    console.log('Verified employee selection, search, profile tabs, add/edit and list refresh.');
+
+    const thaiLocale = await page.goto(new URL('/debug/set-locale/th', baseUrl).href);
+    assert.equal((await thaiLocale.json()).current_locale, 'th');
+    await page.goto(new URL('/hr/employees', baseUrl).href);
+    await page.getByRole('tab', { name: 'ประวัติ', exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'เพิ่มพนักงาน', exact: true }).waitFor({ state: 'visible' });
+    if (process.env.HR_BROWSER_ARTIFACTS) {
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-thai-desktop.png'), fullPage: true });
+    }
+    const englishLocale = await page.goto(new URL('/debug/set-locale/en', baseUrl).href);
+    assert.equal((await englishLocale.json()).current_locale, 'en');
+    await page.goto(new URL('/hr/employees', baseUrl).href);
 
     const main = page.getByRole('main');
     await page.locator('aside.sidebar').getByRole('link', { name: 'Employees', exact: true }).click();
@@ -259,6 +315,14 @@ try {
     await assertPageTitle(page, 'Attendance reports');
     await assertOnScreen(page.getByText('BROWSER-EMP-01', { exact: true }));
 
+    if (process.env.HR_BROWSER_ARTIFACTS) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(new URL('/menu/menu_user', baseUrl).href);
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'user-management-mobile.png'), fullPage: true });
+        await page.goto(new URL('/hr/employees', baseUrl).href);
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-mobile.png'), fullPage: true });
+    }
+
     await checkHrPages(page, { width: 390, height: 844 }, false);
     await page.goto(new URL('/hr/reports', baseUrl).href);
     await page.getByRole('button', { name: 'Apply filters' }).click({ trial: true });
@@ -286,6 +350,22 @@ try {
         viewer.evaluate(({ wireId, dayId }) => { void window.Livewire.find(wireId).$call('edit', dayId); }, { wireId, dayId }),
     ]);
     assert.equal(deniedCorrection.status(), 403);
+
+    const employeeViewer = await browser.newPage();
+    await signIn(employeeViewer, 'hr-browser-employee-viewer');
+    await employeeViewer.goto(new URL('/hr/employees', baseUrl).href);
+    await assertPageTitle(employeeViewer.getByRole('main'), 'Employees');
+    assert.equal(await employeeViewer.getByRole('tab', { name: 'Attendance', exact: true }).count(), 0);
+    assert.equal(await employeeViewer.getByRole('tab', { name: 'Device assignment', exact: true }).count(), 0);
+    assert.equal(await employeeViewer.getByRole('button', { name: 'Add employee', exact: true }).count(), 0);
+    assert.equal(await employeeViewer.getByRole('button', { name: 'Edit employee', exact: true }).count(), 0);
+    const employeeWireId = await employeeViewer.locator('.employee-directory').getAttribute('wire:id');
+    const [deniedEmployeeAttendance] = await Promise.all([
+        employeeViewer.waitForResponse((response) => response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/livewire/update'),
+        employeeViewer.evaluate((wireId) => { void window.Livewire.find(wireId).$call('selectTab', 'attendance'); }, employeeWireId),
+    ]);
+    assert.equal(deniedEmployeeAttendance.status(), 403);
 
     assert.deepEqual(appErrors, []);
     console.log('Browser HR smoke passed: page visibility, employee details, device setup, settings, mappings and enrollment screens, event filters, attendance correction, monthly report, CSV, print and viewer authorization.');
