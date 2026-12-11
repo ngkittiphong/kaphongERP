@@ -9,10 +9,14 @@ class DeviceAdapterFactory
 {
     public function for(Device $device): DeviceAdapter
     {
-        if ($device->manufacturer !== 'hikvision') {
-            throw new DeviceException('The configured device manufacturer is unavailable.');
-        }
+        return match ([$device->manufacturer, $device->transport ?? 'isapi']) {
+            ['hikvision', 'isapi'] => $this->directIsapi($device),
+            default => throw new DeviceException('The configured device transport is unavailable.'),
+        };
+    }
 
+    private function directIsapi(Device $device): DeviceAdapter
+    {
         return new HikvisionDeviceAdapter(
             new DigestTransport(
                 $device->scheme, $device->host, (int) $device->port,

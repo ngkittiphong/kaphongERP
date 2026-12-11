@@ -1,5 +1,16 @@
 # HR module requirements
 
+## Phase 1 attendance synchronization
+
+Direct Hikvision ISAPI is the primary device transport. A transport-neutral device adapter keeps employee, enrollment, attendance processing, and reporting workflows independent of device connectivity. ISUP 5.0 and Native SDK integration are Phase 2 work.
+
+- Laravel Scheduler dispatches queued incremental pulls for eligible devices. The interval defaults to five minutes and can be changed per device. Health checks are scheduled every minute. Historical reconciliation starts at 02:00 Asia/Bangkok.
+- Device operators can request a pull or select a date range for historical synchronization. The UI shows device health, last and next synchronization, running progress, imported events, and failure history.
+- Incremental pulls resume from a persistent, overlapped checkpoint. Each time window advances the checkpoint after every page has been persisted and attendance rebuilt. Historical pulls keep the incremental checkpoint intact. Successful events are idempotent across sources and may carry a device serial number.
+- Separate device locks prevent concurrent pulls for the same terminal. Jobs have bounded duration and retry with exponential backoff. Polling and reconciliation share the append-only ingestion path and discard biometric samples.
+
+## HR capability groups
+
 The master request defines nine capability groups. Hardware claims apply to the development Hikvision DS-K1T320MFWX terminal running V3.9.50 build 260130.
 
 | ID | Required outcome |

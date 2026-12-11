@@ -9,6 +9,7 @@ return [
     'sync_overlap_minutes' => 15,
     'sync_initial_days' => 7,
     'sync_window_days' => 7,
+    'sync_manual_history_days' => 31,
     'push_max_bytes' => 2 * 1024 * 1024,
     'device_networks' => array_values(array_filter(array_map('trim', explode(',', env('HR_DEVICE_NETWORKS', ''))))),
     'push_networks' => array_values(array_filter(array_map('trim', explode(',', env('HR_PUSH_NETWORKS', ''))))),

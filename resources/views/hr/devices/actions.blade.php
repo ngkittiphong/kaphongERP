@@ -40,10 +40,11 @@
         <div class="form-group">
             <form action="{{ route('hr.devices.attendance-sync', $device) }}" method="POST" class="form-inline">
                 @csrf
+                <input type="hidden" name="historical" value="1">
                 <label for="hr-from-date">{{ __('hr-device.from') }}</label>
-                <input type="date" id="hr-from-date" class="form-control" name="from" required>
+                <input type="date" id="hr-from-date" class="form-control" name="from" value="{{ old('from') }}" required>
                 <label for="hr-to-date">{{ __('hr-device.to') }}</label>
-                <input type="date" id="hr-to-date" class="form-control" name="to" required>
+                <input type="date" id="hr-to-date" class="form-control" name="to" value="{{ old('to') }}" required>
                 <button type="submit" class="btn btn-default">{{ __('hr-device.reconcile') }}</button>
             </form>
         </div>

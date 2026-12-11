@@ -43,6 +43,14 @@ return [
             'after_commit' => false,
         ],
 
+        'hr-attendance' => [
+            'driver' => 'database',
+            'table' => 'jobs',
+            'queue' => 'hr-attendance',
+            'retry_after' => 720,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

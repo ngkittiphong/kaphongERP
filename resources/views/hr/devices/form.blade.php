@@ -34,6 +34,15 @@
                         @endforeach
                         <input type="hidden" name="active" value="0">
                         <div class="checkbox"><label><input type="checkbox" name="active" value="1" @checked(old('active', $device->active))> {{ __('hr-device.active') }}</label></div>
+                        <input type="hidden" name="automatic_sync_enabled" value="0">
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="automatic_sync_enabled" value="1" @checked(old('automatic_sync_enabled', $device->automatic_sync_enabled))> {{ __('hr-device.automatic_sync') }}</label>
+                        </div>
+                        <div class="form-group">
+                            <label for="device-sync-interval">{{ __('hr-device.poll_interval') }}</label>
+                            <input class="form-control" id="device-sync-interval" name="sync_interval_minutes" type="number"
+                                value="{{ old('sync_interval_minutes', $device->sync_interval_minutes) }}" min="1" max="1440" required>
+                        </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">

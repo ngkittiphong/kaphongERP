@@ -21,4 +21,4 @@ ERP super admins can set **Default device access for employee sync** on **Edit d
 
 ## Attendance
 
-Use **HR Dashboard** for current check-ins and device health. Run **Sync recent attendance** or **Reconcile date range** from device details when records are missing. The **Attendance events** filter shows unmapped identities. Open **Attendance** to correct a daily record with a reason, then use **Attendance Reports** to filter, print or export. [Attendance and reporting](ATTENDANCE.md)
+Use **HR Dashboard** for current check-ins and device health. Edit the device to enable automatic synchronization and set its polling interval. The default is five minutes. Device details show the next scheduled synchronization, running and completed counts, and a filter for failures. Use **Sync Now** for an incremental pull or enter dates for **Historical Sync**. The **Attendance events** filter shows unmapped identities. Open **Attendance** to correct a daily record with a reason, then use **Attendance Reports** to filter, print or export. [Attendance and reporting](ATTENDANCE.md)

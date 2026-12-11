@@ -20,6 +20,8 @@ Compare legacy results against the exact source baseline using identical connect
 
 ## Repeatable feature checks
 
+The Phase 1 verification entries in [TASKS](TASKS.md) map to the isolated schedule, checkpoint, queue worker, and manual synchronization tests. Run the database-backed worker test to exercise actual queue reservation, delayed retry, and another device completing during the backoff. Run the file-backed SQLite checkpoint test to exercise restart recovery with a fresh Laravel application.
+
 Run `php vendor/phpunit/phpunit/phpunit tests/Feature/Hr tests/Unit/Hr`. The PHPUnit configuration defaults to isolated SQLite. To run against MySQL, provision a disposable loopback instance and create a dedicated schema whose name begins with kaphongerp_hr_verify_. Confirm its data directory. Set HR_TEST_MYSQL=true and explicit connection values before running. The attendance feature tests reject other non-SQLite configurations before refreshing the database.
 
 Run `tests/Browser/Hr/run.ps1` with Playwright installed and a suitable local Chromium executable. The optional PlaywrightModule and BrowserExecutable arguments accept their local paths. The runner seeds only a fresh SQLite file under the operating system's temporary directory and binds Laravel to loopback.

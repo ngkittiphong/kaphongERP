@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Hr\Devices\DeviceAdapterFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
 
@@ -35,9 +36,11 @@ class AttendancePuller
         $historical = $from !== null;
         $savedCursor = $device->getRawOriginal('attendance_cursor_at');
         $to ??= CarbonImmutable::now('UTC');
-        $from ??= $savedCursor === null ? $to->subDays(config('hr.sync_initial_days')) :
-            CarbonImmutable::parse($savedCursor, 'UTC')->subMinutes(config('hr.sync_overlap_minutes'));
+        $from ??= $savedCursor === null
+            ? ($device->created_at?->toImmutable() ?? $to)->min($to)->subDays(config('hr.sync_initial_days'))
+            : CarbonImmutable::parse($savedCursor, 'UTC')->min($to)->subMinutes(config('hr.sync_overlap_minutes'));
 
+        $this->activity->recoverInterruptedAttendance($device);
         $run = $this->activity->start($device, $historical ? 'reconcile' : 'pull', $actor);
         $totals = ['received' => 0, 'inserted' => 0];
 
@@ -50,13 +53,17 @@ class AttendancePuller
 
                 do {
                     $page = $adapter->attendanceEvents($from, $until, $offset, 30);
-                    $batch = $this->ingestor->ingest($device, $page['events'], 'pull');
+                    $batch = DB::transaction(fn () => $this->ingestor->ingest($device, $page['events'], 'pull'), 3);
                     $totals['received'] += $batch['received'];
                     $totals['inserted'] += $batch['inserted'];
+                    $this->activity->progress($run, $totals['received'], $totals['inserted']);
 
                     $next = $page['next_offset'];
-                    if ($next !== null && ($next <= $offset || microtime(true) > $deadline)) {
+                    if ($next !== null && $next <= $offset) {
                         throw new RuntimeException('pull_pagination_interrupted');
+                    }
+                    if ($next !== null && microtime(true) >= $deadline) {
+                        throw new RuntimeException('pull_incomplete');
                     }
                     $offset = $next;
                 } while ($offset !== null);
@@ -73,8 +80,8 @@ class AttendancePuller
                 $from = $until;
             } while ($from->lt($to) && microtime(true) < $deadline);
 
-            if ($historical && $from->lt($to)) {
-                throw new RuntimeException('pull_history_interrupted');
+            if ($from->lt($to)) {
+                throw new RuntimeException('pull_incomplete');
             }
 
             $this->activity->finish($run, $totals['received'], $totals['inserted']);
@@ -82,7 +89,11 @@ class AttendancePuller
 
             return $totals;
         } catch (Throwable $exception) {
-            $this->activity->finish($run, $totals['received'], $totals['inserted'], 'pull_failed');
+            $failure = match ($exception->getMessage()) {
+                'pull_pagination_interrupted', 'pull_incomplete' => $exception->getMessage(),
+                default => 'pull_failed',
+            };
+            $this->activity->finish($run, $totals['received'], $totals['inserted'], $failure);
             $this->activity->recordSync($device, false);
 
             throw $exception;

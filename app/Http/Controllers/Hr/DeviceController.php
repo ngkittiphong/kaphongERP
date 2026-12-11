@@ -55,7 +55,6 @@ class DeviceController
 
         return view('hr.devices.show', [
             'device' => $device->load('branch'),
-            'runs' => $device->syncRuns()->latest('started_at')->latest('id')->paginate(15),
         ]);
     }
 
@@ -173,6 +172,8 @@ class DeviceController
             'password' => [$device->exists ? 'nullable' : 'required', 'string', 'max:512'],
             'active' => ['required', 'boolean'],
             'timezone' => ['required', 'timezone:all', 'max:80'],
+            'automatic_sync_enabled' => ['sometimes', 'required', 'boolean'],
+            'sync_interval_minutes' => ['sometimes', 'required', 'integer', 'min:1', 'max:1440'],
         ], ['host.unique' => __('hr-device.endpoint_taken')]);
         $data['branch_id'] = (int) $data['branch_id'];
         $data['port'] = (int) $data['port'];
@@ -214,6 +215,11 @@ class DeviceController
                 }
                 if ($record->isDirty(['username', 'password', 'host', 'port', 'scheme', 'active'])) {
                     $record->last_seen_at = null;
+                    $record->last_health_checked_at = null;
+                    $record->health_status = null;
+                }
+                if ($record->isDirty(['automatic_sync_enabled', 'sync_interval_minutes', 'active'])) {
+                    $record->next_sync_at = null;
                 }
 
                 $create = ! $record->exists;

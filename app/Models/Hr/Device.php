@@ -16,13 +16,20 @@ class Device extends Model
 
     protected $table = 'hr_devices';
 
+    protected $attributes = [
+        'transport' => 'isapi',
+        'automatic_sync_enabled' => true,
+        'sync_interval_minutes' => 5,
+    ];
+
     protected $fillable = [
         'company_id', 'branch_id', 'name', 'location', 'manufacturer', 'scheme', 'host', 'port',
         'username', 'password', 'active', 'model', 'firmware', 'serial_number', 'capabilities',
         'user_count', 'timezone', 'last_seen_at', 'last_synced_at', 'last_sync_status',
         'attendance_cursor_at', 'push_token_hash',
         'notification_slot', 'notification_backup', 'notification_target_hash',
-        'default_access_plan',
+        'default_access_plan', 'transport', 'automatic_sync_enabled', 'sync_interval_minutes',
+        'next_sync_at', 'last_health_checked_at', 'health_status', 'last_reconciled_on',
     ];
 
     protected $hidden = ['username', 'password', 'push_token_hash', 'notification_backup', 'notification_target_hash'];
@@ -38,6 +45,11 @@ class Device extends Model
             'last_seen_at' => 'immutable_datetime',
             'last_synced_at' => 'immutable_datetime',
             'attendance_cursor_at' => 'immutable_datetime',
+            'automatic_sync_enabled' => 'boolean',
+            'sync_interval_minutes' => 'integer',
+            'next_sync_at' => 'immutable_datetime',
+            'last_health_checked_at' => 'immutable_datetime',
+            'last_reconciled_on' => 'immutable_date',
             'notification_slot' => 'integer',
             'notification_backup' => 'encrypted',
             'default_access_plan' => 'array',
@@ -46,9 +58,14 @@ class Device extends Model
 
     public function online(): bool
     {
-        return $this->active && $this->last_seen_at &&
-            CarbonImmutable::parse($this->getRawOriginal('last_seen_at'), 'UTC')
-                ->gte(now('UTC')->subMinutes(config('hr.offline_after_minutes')));
+        if (! $this->active || ! $this->last_seen_at) {
+            return false;
+        }
+
+        $lastSeen = CarbonImmutable::parse($this->getRawOriginal('last_seen_at'), 'UTC');
+
+        return $lastSeen->gte(now('UTC')->subMinutes(config('hr.offline_after_minutes')))
+            && ($this->health_status !== 'offline' || $lastSeen->gt(CarbonImmutable::parse($this->getRawOriginal('last_health_checked_at'), 'UTC')));
     }
 
     public function branch(): BelongsTo

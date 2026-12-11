@@ -1,5 +1,23 @@
 # HR implementation and verification tasks
 
+## Phase 1 synchronization verification
+
+| Task | Acceptance evidence | Status |
+| --- | --- | --- |
+| HR-SYNC-01 Scheduled polling | Eligible devices follow their own interval, health runs each minute, and reconciliation starts at 02:00 Asia/Bangkok. `AttendanceScheduleTest` verifies dispatch and schedule behavior. | VERIFIED |
+| HR-SYNC-02 Incremental synchronization | The next search starts from the saved checkpoint with overlap and includes gaps longer than one interval. `AttendanceCheckpointTest` verifies checkpoint windows. | VERIFIED |
+| HR-SYNC-03 Pagination | Every page persists before a window advances its checkpoint. `AttendanceCheckpointTest` verifies page persistence and atomic rollback. | VERIFIED |
+| HR-SYNC-04 Duplicate prevention | Replayed events stay unique and distinct serial numbers in the same second are retained. `AttendanceCheckpointTest` verifies replay idempotency. | VERIFIED |
+| HR-SYNC-05 Network interruption | A failed page leaves the checkpoint at the last completed window and resumes the missing records. `AttendanceCheckpointTest` verifies interrupted-page recovery. | VERIFIED |
+| HR-SYNC-06 Historical recovery | A date-range pull recovers older events while preserving the incremental checkpoint. `AttendanceCheckpointTest` verifies historical replay. | VERIFIED |
+| HR-SYNC-07 Concurrent synchronization | A second pull cannot enter an active run for the same device. `AttendanceCheckpointTest` verifies the per-device lock. | VERIFIED |
+| HR-SYNC-08 Failed synchronization retry | Queue backoff and retry recover a transient failure with a visible run history. `AttendanceQueueWorkerTest` runs Laravel's database queue worker. | VERIFIED |
+| HR-SYNC-09 Manual synchronization | Scoped device actions enqueue immediate and date-range requests and show results. `DeviceSynchronizationUiTest` and isolated Playwright cover controls and device settings. | VERIFIED |
+| HR-SYNC-10 Multiple-device isolation | A busy or failing terminal cannot stop another terminal from synchronizing. `AttendanceCheckpointTest` and `AttendanceQueueWorkerTest` verify isolation. | VERIFIED |
+| HR-SYNC-11 Restart recovery | The persisted checkpoint survives an application restart and abandoned runs become visible as interrupted. `AttendanceCheckpointTest` reboots the application against its persisted test database. | VERIFIED |
+
+## HR module delivery
+
 | Task | Dependencies | Owner | Scope and acceptance | Tests and verification command | Evidence | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | HR-00A | - | Lead | Inspect runtimes, Git, Codex capabilities and regression baseline. Use an isolated feature branch. | Git status, runtime and model inventory, baseline archive | PROGRESS, VERIFICATION | VERIFIED |

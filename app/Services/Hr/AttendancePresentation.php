@@ -20,13 +20,13 @@ final class AttendancePresentation
         return app()->getLocale() === 'th' ? ($thai ?: ($english ?? '')) : ($english ?: ($thai ?? ''));
     }
 
-    public static function localTime(?string $utc, string $format = 'Y-m-d H:i:s'): string
+    public static function localTime(?string $utc, string $format = 'Y-m-d H:i:s', ?string $timezone = null): string
     {
         if ($utc === null) {
             return '';
         }
 
-        return CarbonImmutable::parse($utc, 'UTC')->setTimezone(config('hr.timezone', 'Asia/Bangkok'))->format($format);
+        return CarbonImmutable::parse($utc, 'UTC')->setTimezone($timezone ?? config('hr.timezone', 'Asia/Bangkok'))->format($format);
     }
 
     public static function elapsed(?int $seconds): string

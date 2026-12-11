@@ -8,5 +8,5 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote')->hourly();
 
-Schedule::command('hr:attendance:pull')->everyFiveMinutes()->withoutOverlapping(60)
+Schedule::command('hr:attendance:dispatch')->everyMinute()->withoutOverlapping(5)
     ->when(fn () => config('hr.sync_enabled'));

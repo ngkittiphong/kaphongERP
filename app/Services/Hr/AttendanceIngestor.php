@@ -6,6 +6,7 @@ use App\Models\Hr\Device;
 use App\Models\Hr\DeviceEmployee;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 class AttendanceIngestor
@@ -18,7 +19,6 @@ class AttendanceIngestor
     {
         $received = 0;
         $inserted = 0;
-        $rows = [];
         $ranges = [];
         $now = now('UTC')->format('Y-m-d H:i:s');
 
@@ -35,19 +35,21 @@ class AttendanceIngestor
             $direction = in_array($event['direction'], ['in', 'out'], true) ? $event['direction'] : null;
             $range = $ranges[$identity] ?? [$occurredAt, $occurredAt];
             $ranges[$identity] = [min($range[0], $occurredAt), max($range[1], $occurredAt)];
+            $serial = $this->serial($event['vendor_event_id'] ?? null);
+            $metadata = $event['metadata'] ?? $event['safe_metadata'] ?? [];
             $safe = array_filter([
-                'vendor_event_id' => isset($event['vendor_event_id']) && preg_match('/\A[0-9]{1,24}\z/D', $event['vendor_event_id'])
-                    ? $event['vendor_event_id'] : null,
-                'major' => $this->eventNumber($event['safe_metadata']['major'] ?? null),
-                'minor' => $this->eventNumber($event['safe_metadata']['minor'] ?? null),
-                'card_reader' => $this->eventNumber($event['safe_metadata']['cardReaderNo'] ?? null),
+                'vendor_event_id' => $serial,
+                'major' => $this->eventNumber($metadata['major'] ?? null),
+                'minor' => $this->eventNumber($metadata['minor'] ?? null),
+                'card_reader' => $this->eventNumber($metadata['card_reader_no'] ?? $metadata['cardReaderNo'] ?? null),
             ], fn ($value) => $value !== null);
-            $rows[] = [
+            $key = [$identity, $occurredAt, $method];
+            $row = [
                 'device_id' => $device->id,
                 'company_id' => $device->company_id,
                 'branch_id' => $device->branch_id,
                 'external_employee_id' => $identity,
-                'event_key' => hash('sha256', json_encode([$identity, $occurredAt, $method], JSON_THROW_ON_ERROR)),
+                'event_key' => $this->eventKey($key),
                 'occurred_at' => $occurredAt,
                 'direction' => $direction,
                 'method' => $method,
@@ -56,20 +58,12 @@ class AttendanceIngestor
                 'created_at' => $now,
             ];
             $received++;
-
-            if (count($rows) === 100) {
-                $inserted += DB::table('hr_attendance_events')->insertOrIgnore($rows);
-                $rows = [];
-            }
-        }
-
-        if ($rows !== []) {
-            $inserted += DB::table('hr_attendance_events')->insertOrIgnore($rows);
+            $inserted += (int) $this->persist($row, $key, $serial);
         }
 
         foreach (array_chunk(array_keys($ranges), 100) as $identities) {
             $links = DeviceEmployee::query()->where('device_id', $device->id)
-                ->whereIn('external_employee_id', $identities)->get(['external_employee_id', 'employee_id']);
+                ->whereIn('external_employee_id', $identities)->orderBy('employee_id')->get(['external_employee_id', 'employee_id']);
 
             foreach ($links as $link) {
                 [$from, $to] = $ranges[$link->external_employee_id];
@@ -82,6 +76,59 @@ class AttendanceIngestor
         }
 
         return ['received' => $received, 'inserted' => $inserted];
+    }
+
+    private function persist(array $row, array $key, ?string $serial): bool
+    {
+        if ($this->insert($row)) {
+            return true;
+        }
+        // Push and older rows can omit a serial. Keep their natural key for replay compatibility.
+        if ($serial === null) {
+            return false;
+        }
+        $stored = DB::table('hr_attendance_events')->where('device_id', $row['device_id'])
+            ->where('event_key', $row['event_key'])->lockForUpdate()->value('safe_metadata');
+        $previous = $this->serial(json_decode((string) $stored, true)['vendor_event_id'] ?? null);
+        if ($previous === null || $previous === $serial) {
+            return false;
+        }
+
+        // A device can emit two successful scans in the same second, distinguished by serial.
+        $row['event_key'] = $this->eventKey([...$key, $serial]);
+
+        return $this->insert($row);
+    }
+
+    private function insert(array $row): bool
+    {
+        try {
+            DB::table('hr_attendance_events')->insert($row);
+
+            return true;
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! DB::table('hr_attendance_events')->where('device_id', $row['device_id'])
+                ->where('event_key', $row['event_key'])->lockForUpdate()->first(['id'])) {
+                throw $exception;
+            }
+
+            return false;
+        }
+    }
+
+    private function eventKey(array $parts): string
+    {
+        return hash('sha256', json_encode($parts, JSON_THROW_ON_ERROR));
+    }
+
+    private function serial(mixed $value): ?string
+    {
+        if ((! is_int($value) && ! is_string($value)) || ! preg_match('/\A[0-9]{1,24}\z/D', (string) $value)) {
+            return null;
+        }
+        $serial = ltrim((string) $value, '0');
+
+        return $serial === '' ? null : $serial;
     }
 
     private function eventNumber(mixed $value): ?int

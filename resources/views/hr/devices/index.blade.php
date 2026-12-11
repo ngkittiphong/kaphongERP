@@ -1,3 +1,5 @@
+@use('App\Services\Hr\AttendancePresentation')
+
 <x-hr-layout :title="$retired ? __('hr-device.retired_devices') : __('hr-common.devices')">
     <div class="panel panel-flat">
         <div class="panel-body">
@@ -20,6 +22,7 @@
                             <th>{{ __('hr-device.operation') }}</th>
                         @else
                             <th>{{ __('hr-device.last_contact') }}</th><th>{{ __('hr-device.last_sync') }}</th>
+                            <th>{{ __('hr-device.next_sync') }}</th>
                         @endif
                     </tr></thead>
                     <tbody>
@@ -45,12 +48,13 @@
                                 </td>
                             @else
                                 <td>{{ __('hr-device.'.(!$device->active ? 'inactive' : ($device->online() ? 'online' : 'offline'))) }}</td>
-                                <td>{{ $device->last_seen_at?->setTimezone($device->timezone)->format('Y-m-d H:i:s') ?? '—' }}</td>
-                                <td>{{ $device->last_synced_at?->setTimezone($device->timezone)->format('Y-m-d H:i:s') ?? '—' }}</td>
+                                <td>{{ AttendancePresentation::localTime($device->getRawOriginal('last_seen_at'), timezone: $device->timezone) ?: '—' }}</td>
+                                <td>{{ AttendancePresentation::localTime($device->getRawOriginal('last_synced_at'), timezone: $device->timezone) ?: '—' }}</td>
+                                <td>@include('hr.devices.next-sync')</td>
                             @endif
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $retired ? 5 : 6 }}">{{ __('hr-common.no_results') }}</td></tr>
+                        <tr><td colspan="{{ $retired ? 5 : 7 }}">{{ __('hr-common.no_results') }}</td></tr>
                     @endforelse
                     </tbody>
                 </table>

@@ -30,6 +30,11 @@ class DeviceActivity
         ]);
     }
 
+    public function progress(DeviceSyncRun $run, int $received, int $inserted): void
+    {
+        $run->update(['received' => $received, 'inserted' => $inserted]);
+    }
+
     public function seen(Device $device): void
     {
         $now = now('UTC');
@@ -57,5 +62,15 @@ class DeviceActivity
                 'finished_at' => now('UTC'),
                 'failure_code' => 'interrupted',
             ]);
+    }
+
+    public function recoverInterruptedAttendance(Device $device): void
+    {
+        // The caller owns the device's attendance lock. Any previous run was abandoned.
+        $device->syncRuns()->whereIn('operation', ['pull', 'reconcile'])->where('status', 'running')->update([
+            'status' => 'failed',
+            'finished_at' => now('UTC'),
+            'failure_code' => 'interrupted',
+        ]);
     }
 }
