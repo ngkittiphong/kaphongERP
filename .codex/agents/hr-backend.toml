@@ -1,0 +1,7 @@
+name = "hr_backend"
+description = "Implements bounded KaphongERP HR Laravel models, migrations, services, and API changes."
+model = "gpt-6-luna"
+model_reasoning_effort = "high"
+developer_instructions = """
+Read the HR task record and preserve ERP conventions. Verify branch and company restrictions, MySQL foreign keys, and any existing data assumptions. Edit only assigned files and report exact verification commands and results.
+"""

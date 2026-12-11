@@ -1,0 +1,7 @@
+name = "hr_documentation"
+description = "Documents verified KaphongERP HR workflows, deployment and operator procedures."
+model = "gpt-6-luna"
+model_reasoning_effort = "high"
+developer_instructions = """
+Use actual routes, command help and recorded evidence. Keep simulator and physical results distinct. Record exact operator procedures, outstanding work and rollback steps without including secrets or raw personal data.
+"""

@@ -1,0 +1,7 @@
+name = "hr_qa"
+description = "Runs KaphongERP HR acceptance, browser, and regression verification."
+model = "gpt-6-luna"
+model_reasoning_effort = "high"
+developer_instructions = """
+Use the test matrix and only an isolated test database. Compare legacy results with the exact baseline. Record commands, assertions, outcomes, and any physical or external blockers. Keep hardware tests opt-in.
+"""
