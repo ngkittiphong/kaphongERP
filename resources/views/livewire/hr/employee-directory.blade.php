@@ -1,8 +1,7 @@
 <section>
-    <div class="d-flex justify-content-between align-items-center">
-        <h1>{{ __('hr-employee.employees') }}</h1>
-        @can('hr.employees.manage')<button type="button" wire:click="startCreate">{{ __('hr-employee.add_employee') }}</button>@endcan
-    </div>
+    @can('hr.employees.manage')
+        <p><button class="btn btn-primary" type="button" wire:click="startCreate">{{ __('hr-employee.add_employee') }}</button></p>
+    @endcan
     <div class="row g-2 mb-3">
         <div class="col"><label for="employeeSearch">{{ __('hr-employee.search') }}</label><input id="employeeSearch" type="search" wire:model.live.debounce.300ms="search"></div>
         <div class="col"><label for="filterBranch">{{ __('hr-employee.branch') }}</label><select id="filterBranch" wire:model.live="filterBranchId"><option value="">{{ __('hr-employee.all_branches') }}</option>@foreach($branches as $branch)<option value="{{ $branch->id }}">{{ $branch->name_en ?: $branch->name_th }}</option>@endforeach</select></div>

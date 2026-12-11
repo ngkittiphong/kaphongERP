@@ -9,6 +9,7 @@ $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('kaphongerp-hr-browser-fixt
 New-Item -ItemType Directory -Path $fixtureRoot | Out-Null
 
 $env:HR_BROWSER_URL = "http://127.0.0.1:$Port"
+$env:HR_BROWSER_ARTIFACTS = $fixtureRoot
 $env:HR_BROWSER_PASSWORD = [guid]::NewGuid().ToString('N')
 $env:HR_PLAYWRIGHT_MODULE = $PlaywrightModule
 $env:HR_BROWSER_EXECUTABLE = $BrowserExecutable
@@ -24,6 +25,7 @@ $env:SESSION_DRIVER = 'database'
 $env:SESSION_SECURE_COOKIE = 'false'
 $env:CACHE_STORE = 'array'
 $env:LOG_CHANNEL = 'null'
+$env:HR_DEVICE_NETWORKS = '127.0.0.1/32'
 
 New-Item -ItemType File -Path $env:DB_DATABASE | Out-Null
 php tests/Browser/Hr/seed.php

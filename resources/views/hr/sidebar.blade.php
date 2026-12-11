@@ -3,8 +3,8 @@
         'hr.dashboard' => ['hr.attendance.view', 'dashboard', 'icon-display4'],
         'hr.organization' => ['hr.organization.view', 'organization', 'icon-office'],
         'hr.employees' => ['hr.employees.view', 'employees', 'icon-users2'],
-        'hr.devices' => ['hr.devices.view', 'devices', 'icon-device-mobile'],
-        'hr.attendance.index' => ['hr.attendance.view', 'attendance', 'icon-clock'],
+        'hr.devices' => ['hr.devices.view', 'devices', 'icon-mobile'],
+        'hr.attendance.index' => ['hr.attendance.view', 'attendance', 'icon-watch'],
         'hr.reports.index' => ['hr.reports.view', 'reports', 'icon-file-stats'],
         'hr.access' => ['hr.access.manage', 'access', 'icon-key'],
     ];
@@ -15,7 +15,7 @@
     <li class="list-title">{{ __('hr-common.hr') }}</li>
     @foreach($availableHrLinks as $name => [$permission, $label, $icon])
         <li @class(['active' => request()->routeIs($name, $name.'.*')])>
-            <a href="{{ route($name) }}"><i class="{{ $icon }}"></i> <span>{{ __('hr-common.'.$label) }}</span></a>
+            <a href="{{ route($name) }}"><i class="{{ $icon }}" aria-hidden="true"></i> <span>{{ __('hr-common.'.$label) }}</span></a>
         </li>
     @endforeach
 @endif

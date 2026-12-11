@@ -7,7 +7,7 @@
 @section('content')
     @include('layout.main_nav_header')
     @include('layout.main_sidebar')
-    <main class="main-container">
+    <section class="main-container" role="main">
         @if($title)
             <div class="header">
                 <div class="header-content"><h1 class="page-title">{{ $title }}</h1></div>
@@ -19,6 +19,6 @@
             @endif
             {{ $slot }}
         </div>
-    </main>
+    </section>
     @include('includes.scroll_top')
 @endsection

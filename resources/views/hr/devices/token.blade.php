@@ -4,7 +4,7 @@
             <p>{{ __('hr-device.token_help') }}</p>
             <p><code>{{ route('hr.device-events.push', ['device' => $device->id], absolute: false) }}</code></p>
             <p><code>{{ $token }}</code></p>
-            <a class="btn btn-default" href="{{ route('hr.devices.show', $device) }}">{{ __('hr-device.back') }}</a>
+            <a class="btn btn-default" href="{{ route('hr.devices.show', $device) }}">{{ __('hr-device.device_details') }}</a>
         </div>
     </div>
 </x-hr-layout>

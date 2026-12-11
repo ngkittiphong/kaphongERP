@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const playwrightModule = process.env.HR_PLAYWRIGHT_MODULE
@@ -34,16 +35,105 @@ async function signIn(tab, username) {
     ]);
 }
 
+const hrPages = [
+    { menu: 'HR Dashboard', path: '/hr', title: 'HR dashboard', content: 'Active employees' },
+    { menu: 'Organization', path: '/hr/organization', title: 'HR organization', content: 'Departments and positions' },
+    { menu: 'Employees', path: '/hr/employees', title: 'Employees', content: 'BROWSER-EMP-01' },
+    { menu: 'Attendance Devices', path: '/hr/devices', title: 'Attendance Devices', content: 'Attendance fixture clock' },
+    { menu: 'Attendance', path: '/hr/attendance', title: 'Attendance', content: 'Apply filters' },
+    { menu: 'Attendance Reports', path: '/hr/reports', title: 'Attendance reports', content: 'Print report' },
+    { menu: 'HR Branch Access', path: '/hr/access', title: 'HR Branch Access', content: 'hr-browser-viewer' },
+];
+
+async function assertOnScreen(locator) {
+    await locator.waitFor({ state: 'visible', timeout: 3500 });
+    const visibility = await locator.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        let transparent = false;
+        for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+            if (getComputedStyle(ancestor).opacity === '0') transparent = true;
+        }
+        return {
+            box: box.toJSON(),
+            hit: hit ? hit.tagName + '.' + hit.className : null,
+            visible: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight &&
+                box.right <= innerWidth && !transparent && element.contains(hit),
+        };
+    });
+    assert.ok(visibility.visible, 'Content must be within the viewport and uncovered. ' + JSON.stringify(visibility));
+}
+
+async function assertPageTitle(tab, title) {
+    await assertOnScreen(tab.getByRole('heading', { name: title, exact: true, level: 1 }));
+}
+
+async function checkHrPages(tab, viewport, useSidebar) {
+    await tab.setViewportSize(viewport);
+    const failures = [];
+    for (const { menu, path, title, content } of hrPages) {
+        try {
+            if (useSidebar) {
+                await Promise.all([
+                    tab.waitForURL((url) => url.pathname === path, { waitUntil: 'domcontentloaded', timeout: 8000 }),
+                    tab.locator('aside.sidebar').getByRole('link', { name: menu, exact: true }).click({ timeout: 5000 }),
+                ]);
+            } else {
+                const response = await tab.goto(new URL(path, baseUrl).href);
+                assert.equal(response.status(), 200);
+            }
+            const main = tab.getByRole('main');
+            await assertPageTitle(main, title);
+            await assertOnScreen(main.getByText(content, { exact: true }).first());
+            console.log('Visible at %dx%d: %s', viewport.width, viewport.height, path);
+            if (path === '/hr' && process.env.HR_BROWSER_ARTIFACTS) {
+                await tab.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'hr-dashboard-' + viewport.width + '.png') });
+            }
+        } catch (error) {
+            failures.push(path + ': ' + error.message);
+            if (process.env.HR_BROWSER_ARTIFACTS) {
+                await tab.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, path.slice(1).replaceAll('/', '-') + '-' + viewport.width + '.png'), timeout: 5000 });
+            }
+        }
+    }
+    assert.deepEqual(failures, [], 'Every HR page must show a heading and its own content.');
+}
+
 try {
     const anonymousReport = await page.request.get(new URL('/hr/reports', baseUrl).href, { maxRedirects: 0 });
     assert.equal(anonymousReport.status(), 302);
     assert.equal(new URL(anonymousReport.headers().location, baseUrl).pathname, '/user/login');
 
     await signIn(page, 'hr-browser-admin');
+    await checkHrPages(page, { width: 2560, height: 840 }, true);
+
+    const main = page.getByRole('main');
+    await page.locator('aside.sidebar').getByRole('link', { name: 'Employees', exact: true }).click();
+    await main.getByRole('link', { name: 'Browser Employee', exact: true }).click();
+    await assertPageTitle(main, 'Employee details');
+    await assertOnScreen(main.getByText('BROWSER-EMP-01', { exact: true }));
+    console.log('Visible: employee details');
 
     await page.goto(new URL('/hr/devices', baseUrl).href);
     assert.ok(await page.locator('body.material-menu').count(), 'HR pages must use the ERP sidebar layout.');
+    await main.getByRole('link', { name: 'Attendance fixture clock', exact: true }).click();
+    await assertPageTitle(main, 'Attendance fixture clock');
+    await main.getByRole('link', { name: 'Clock and attendance settings', exact: true }).click();
+    await assertPageTitle(main, 'Clock and attendance settings · Attendance fixture clock');
+    await assertOnScreen(main.getByText('Unavailable on this device', { exact: true }).first());
+
+    await main.getByRole('link', { name: 'Device details', exact: true }).click();
+    await main.getByRole('link', { name: 'Device employees and enrollment', exact: true }).click();
+    await assertPageTitle(main, 'Device employees and enrollment · Attendance fixture clock');
+    await main.getByRole('row').filter({ hasText: 'BROWSER-EMP-01' }).getByRole('link', { name: 'Enrollment', exact: true }).click();
+    await assertPageTitle(main, 'Enrollment · Browser Employee');
+    await assertOnScreen(main.getByRole('button', { name: 'Verify enrollment status', exact: true }));
+    console.log('Visible: device details, clock settings, employee mappings and enrollment');
+
+    await page.goto(new URL('/hr/devices', baseUrl).href);
     await page.getByRole('link', { name: 'Add attendance device' }).click();
+    await assertPageTitle(main, 'Add attendance device');
+    await assertOnScreen(main.locator('#device-name'));
     await page.locator('#device-name').fill('Browser lobby clock');
     await page.locator('#device-host').fill('192.0.2.42');
     await page.locator('#device-scheme').selectOption('http');
@@ -66,13 +156,27 @@ try {
     ]);
     assert.equal(saveResponse.status(), 302);
     await page.waitForURL(/\/hr\/devices\/\d+$/);
-    await page.getByRole('heading', { name: 'Browser lobby clock' }).waitFor();
+    await assertPageTitle(main, 'Browser lobby clock');
     assert.ok(!(await page.locator('body').innerText()).includes('demo-terminal-password'));
 
+    await main.getByRole('link', { name: 'Edit device', exact: true }).click();
+    await assertPageTitle(main, 'Edit device');
+    await assertOnScreen(main.locator('#device-name'));
+    assert.equal(await main.locator('#device-name').inputValue(), 'Browser lobby clock');
+    await page.goBack();
+
+    await main.getByRole('button', { name: 'Generate HTTP push token', exact: true }).click();
+    await assertPageTitle(main, 'HTTP push token');
+    await assertOnScreen(main.locator('code').first());
+    await main.getByRole('link', { name: 'Device details', exact: true }).click();
+
     await page.getByRole('link', { name: 'Attendance events', exact: true }).click();
+    await assertPageTitle(main, 'Attendance events · Browser lobby clock');
+    await assertOnScreen(main.getByRole('checkbox', { name: 'Unmapped employees only' }));
     await page.getByRole('checkbox', { name: 'Unmapped employees only' }).check();
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.waitForURL(/unknown=1/);
+    console.log('Visible: device create and edit forms, push token and attendance events');
 
     await page.goto(new URL('/hr/devices', baseUrl).href);
     await page.getByRole('link', { name: 'Browser lobby clock' }).waitFor();
@@ -102,10 +206,10 @@ try {
     const csv = Buffer.concat(csvChunks).toString('utf8');
     assert.ok(csv.startsWith('\uFEFF') && csv.includes('BROWSER-EMP-01') && csv.includes('Manual'));
     await page.getByRole('link', { name: 'Print report' }).click();
-    await page.getByRole('heading', { name: 'Attendance reports' }).waitFor();
-    await page.getByText('BROWSER-EMP-01', { exact: true }).waitFor();
+    await assertPageTitle(page, 'Attendance reports');
+    await assertOnScreen(page.getByText('BROWSER-EMP-01', { exact: true }));
 
-    await page.setViewportSize({ width: 390, height: 844 });
+    await checkHrPages(page, { width: 390, height: 844 }, false);
     await page.goto(new URL('/hr/reports', baseUrl).href);
     await page.getByRole('button', { name: 'Apply filters' }).click({ trial: true });
 
@@ -125,7 +229,7 @@ try {
     await correctedDay.getByText('BROWSER-EMP-01', { exact: true }).waitFor();
     assert.equal(await viewer.getByRole('button', { name: 'Correct attendance' }).count(), 0);
     const dayId = Number((await correctedDay.getAttribute('wire:key')).replace('attendance-day-', ''));
-    const wireId = await viewer.locator('main [wire\\:id]').first().getAttribute('wire:id');
+    const wireId = await viewer.getByRole('main').locator('[wire\\:id]').first().getAttribute('wire:id');
     const [deniedCorrection] = await Promise.all([
         viewer.waitForResponse((response) => response.request().method() === 'POST' &&
             new URL(response.url()).pathname === '/livewire/update'),
@@ -134,7 +238,7 @@ try {
     assert.equal(deniedCorrection.status(), 403);
 
     assert.deepEqual(appErrors, []);
-    console.log('Browser HR smoke passed: ERP sign-in, device setup, event filters, attendance correction, monthly report, CSV, print, mobile access and viewer authorization.');
+    console.log('Browser HR smoke passed: page visibility, employee details, device setup, settings, mappings and enrollment screens, event filters, attendance correction, monthly report, CSV, print and viewer authorization.');
 } finally {
     await browser.close();
 }
