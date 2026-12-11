@@ -13,7 +13,7 @@ class HrScope
     /** @return Builder<Branch> */
     public function branches(User $user): Builder
     {
-        $branches = Branch::query()->whereHas('company');
+        $branches = Branch::query()->active()->whereHas('company');
 
         if (! $user->hasRole('super_admin')) {
             $branches->whereIn('branches.id', DB::table('hr_branch_access')
@@ -44,7 +44,7 @@ class HrScope
     {
         $this->companies($user)->findOrFail($companyId);
 
-        abort_if(Branch::query()->where('company_id', $companyId)
+        abort_if(Branch::query()->active()->where('company_id', $companyId)
             ->whereNotIn('branches.id', $this->branches($user)->select('branches.id'))->exists(), 403);
     }
 }

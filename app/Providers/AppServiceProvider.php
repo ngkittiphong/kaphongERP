@@ -2,7 +2,12 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\SetLocale;
+use App\Models\User;
+use App\Services\Hr\HrPermissions;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 use App\Services\TranslationService;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,6 +27,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Livewire::addPersistentMiddleware([SetLocale::class]);
+
+        Gate::before(function (User $user, string $ability): ?bool {
+            if ($ability === 'hr.access.manage') {
+                return $user->hasRole('super_admin');
+            }
+
+            return in_array($ability, HrPermissions::ALL, true) && $user->hasRole('super_admin') ? true : null;
+        });
+
         // Load helper functions
         if (file_exists(app_path('helpers.php'))) {
             require_once app_path('helpers.php');

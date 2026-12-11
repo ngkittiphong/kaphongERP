@@ -32,6 +32,8 @@
         @endcan
 
 
+        @include('hr.sidebar')
+
         @can('menu.pos')
             <li class="list-title">{{ __t('menu.sell', 'Sell') }}</li>	
             <li><a href="https://pos.ultimatefosters.com/pos/create"><i class="icon-versions"></i> <span>{{ __t('menu.pos', 'POS') }}</span></a></li>

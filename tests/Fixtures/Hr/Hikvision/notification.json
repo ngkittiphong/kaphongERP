@@ -1,0 +1,12 @@
+{
+  "eventType": "AccessControllerEvent",
+  "dateTime": "2026-12-11T08:05:00+07:00",
+  "AccessControllerEvent": {
+    "majorEventType": 5,
+    "subEventType": 75,
+    "employeeNoString": "SAMPLE01",
+    "attendanceStatus": "checkIn",
+    "cardReaderNo": 1,
+    "serialNo": 100
+  }
+}

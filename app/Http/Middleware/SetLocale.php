@@ -18,17 +18,6 @@ class SetLocale
         // Get locale from session, default to 'en'
         $locale = $request->session()->get('locale', 'en');
         
-        // Debug logging
-        if (config('app.debug')) {
-            \Log::info('SetLocale middleware DEBUG:', [
-                'session_id' => $request->session()->getId(),
-                'session_locale' => $request->session()->get('locale'),
-                'requested_locale' => $locale,
-                'current_app_locale' => app()->getLocale(),
-                'session_data' => $request->session()->all()
-            ]);
-        }
-        
         // Validate locale against supported locales
         $supportedLocales = ['en', 'th'];
         if (!in_array($locale, $supportedLocales)) {
@@ -39,11 +28,6 @@ class SetLocale
         
         // Set the application locale
         app()->setLocale($locale);
-        
-        // Log for debugging (remove in production)
-        if (config('app.debug')) {
-            \Log::info('SetLocale middleware: Setting locale to ' . $locale . ' for session ' . $request->session()->getId());
-        }
         
         return $next($request);
     }

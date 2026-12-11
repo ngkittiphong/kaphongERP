@@ -17,3 +17,11 @@ Run the opt-in hardware commands against the assigned development unit. Use the 
 ## Regression criteria
 
 Compare legacy results against the exact source baseline using identical connection, cache and test settings. Investigate any new failure. Verify that the ERP login and existing menu permissions still work through the ordinary routes.
+
+## Repeatable feature checks
+
+Run `php vendor/phpunit/phpunit/phpunit tests/Feature/Hr tests/Unit/Hr`. The PHPUnit configuration defaults to isolated SQLite. To run against MySQL, provision a disposable loopback instance and create a dedicated schema whose name begins with kaphongerp_hr_verify_. Confirm its data directory. Set HR_TEST_MYSQL=true and explicit connection values before running. The attendance feature tests reject other non-SQLite configurations before refreshing the database.
+
+Run `tests/Browser/Hr/run.ps1` with Playwright installed and a suitable local Chromium executable. The optional PlaywrightModule and BrowserExecutable arguments accept their local paths. The runner seeds only a fresh SQLite file under the operating system's temporary directory and binds Laravel to loopback.
+
+The physical fixture at tests/Hardware/Hr/push-link.php requires an opted-in development device and a fresh test-only hr-hikvision-push.sqlite under the operating system's temporary directory. The prepare phase seeds the fixture. The listen phase configures the private destination temporarily, waits for an eligible attendance event, and restores the slot. The restore phase is available after interruption. The replay phase validates that an interrupted poll retains its cursor, then verifies recovery and deduplication when the terminal has an eligible non-admin event.

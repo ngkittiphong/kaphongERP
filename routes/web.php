@@ -8,6 +8,8 @@ use App\Http\Controllers\BranchController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LanguageController;
 
+require __DIR__.'/hr.php';
+
 //------------------Root Route--------------------------------
 Route::get('/', function () {
     return view('index');

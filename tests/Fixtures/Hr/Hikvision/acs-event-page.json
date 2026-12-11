@@ -1,0 +1,33 @@
+{
+  "AcsEvent": {
+    "searchID": "SANITIZED",
+    "responseStatusStrg": "MORE",
+    "numOfMatches": 3,
+    "totalMatches": 4,
+    "InfoList": [
+      {
+        "major": 5,
+        "minor": 75,
+        "employeeNoString": "SAMPLE01",
+        "time": "2026-12-11T08:05:00+07:00",
+        "attendanceStatus": "checkIn",
+        "cardReaderNo": 1,
+        "serialNo": 100
+      },
+      {
+        "major": 5,
+        "minor": 5,
+        "employeeNoString": "SAMPLE01",
+        "time": "2026-12-11T08:05:04+07:00",
+        "serialNo": 101
+      },
+      {
+        "major": 5,
+        "minor": 38,
+        "employeeNoString": "UNMAPPED",
+        "time": "2026-12-11T08:06:00+07:00",
+        "serialNo": 102
+      }
+    ]
+  }
+}

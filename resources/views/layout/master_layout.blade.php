@@ -3,7 +3,7 @@
 
 @include('includes.head_layout')
 
-<body>
+<body @yield('body-attributes')>
 	<!--@stack('body-styles')-->
 
 	@yield('content')
