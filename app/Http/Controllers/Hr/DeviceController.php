@@ -23,9 +23,14 @@ class DeviceController
 
     public function index(Request $request): View
     {
+        $retired = $request->boolean('retired');
+        abort_if($retired && ! $request->user()->can('hr.devices.manage'), 403);
+
         return view('hr.devices.index', [
             'devices' => $this->scope->forBranches(Device::query(), $request->user())
-                ->with('branch')->orderBy('name')->paginate(20),
+                ->when($retired, fn ($query) => $query->onlyTrashed())
+                ->with('branch')->orderBy('name')->paginate(20)->withQueryString(),
+            'retired' => $retired,
         ]);
     }
 
@@ -80,6 +85,20 @@ class DeviceController
         return to_route('hr.devices')->with('hr_status', __('hr-device.retired'));
     }
 
+    public function restore(Request $request, int $device): RedirectResponse
+    {
+        $record = DB::transaction(function () use ($request, $device) {
+            $record = $this->scope->forBranches(Device::onlyTrashed(), $request->user())
+                ->lockForUpdate()->findOrFail($device);
+            $record->fill(['active' => false, 'push_token_hash' => null])->restore();
+            $this->audit->write($request->user(), 'device.restore', 'device', $record->id, $record->company_id, $record->branch_id);
+
+            return $record;
+        });
+
+        return to_route('hr.devices.edit', $record)->with('hr_status', __('hr-device.restored'));
+    }
+
     public function rotatePushToken(Request $request, int $device): Response
     {
         $device = $this->find($request, $device);
@@ -130,7 +149,7 @@ class DeviceController
             'password' => [$device->exists ? 'nullable' : 'required', 'string', 'max:512'],
             'active' => ['required', 'boolean'],
             'timezone' => ['required', 'timezone:all', 'max:80'],
-        ]);
+        ], ['host.unique' => __('hr-device.endpoint_taken')]);
         $data['branch_id'] = (int) $data['branch_id'];
         $data['port'] = (int) $data['port'];
         $branch = $this->scope->branches($request->user())->findOrFail($data['branch_id']);

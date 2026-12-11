@@ -15,6 +15,8 @@
 4. If remote capture is unavailable, enroll the credential on the terminal under the mapped device employee ID, then verify its status in ERP.
 5. The terminal must accept the worker for attendance under its own attendance configuration. A stored credential alone does not establish permission. Use the terminal’s attendance configuration for ordinary non-admin workers and keep access-control changes with the site administrator.
 
+If an address and port are already in use, check **Retired devices**. **Restore device** returns the original record and its attendance history to the device list as disabled. Review the settings, select **Enabled**, and save when the device is ready to use.
+
 ## Attendance
 
 Use **HR Dashboard** for current check-ins and device health. Run **Sync recent attendance** or **Reconcile date range** from device details when records are missing. The **Attendance events** filter shows unmapped identities. Open **Attendance** to correct a daily record with a reason, then use **Attendance Reports** to filter, print or export. [Attendance and reporting](ATTENDANCE.md)

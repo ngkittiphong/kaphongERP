@@ -4,7 +4,11 @@
             @if($errors->any())
                 <div class="alert alert-danger" role="alert"><ul>
                     @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-                </ul></div>
+                </ul>
+                    @if(!$device->exists && $errors->has('host'))
+                        <a href="{{ route('hr.devices', ['retired' => 1]) }}">{{ __('hr-device.retired_devices') }}</a>
+                    @endif
+                </div>
             @endif
             <form action="{{ $device->exists ? route('hr.devices.update', $device) : route('hr.devices.store') }}" method="POST">
                 @csrf

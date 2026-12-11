@@ -68,6 +68,15 @@ async function assertPageTitle(tab, title) {
     await assertOnScreen(tab.getByRole('heading', { name: title, exact: true, level: 1 }));
 }
 
+async function fillLobbyDeviceForm(tab) {
+    await tab.locator('#device-name').fill('Browser lobby clock');
+    await tab.locator('#device-host').fill('192.0.2.42');
+    await tab.locator('#device-scheme').selectOption('http');
+    await tab.locator('#device-port').fill('80');
+    await tab.locator('#device-user').fill('demo-user');
+    await tab.locator('#device-password').fill('demo-terminal-password');
+}
+
 async function checkHrPages(tab, viewport, useSidebar) {
     await tab.setViewportSize(viewport);
     const failures = [];
@@ -134,12 +143,7 @@ try {
     await page.getByRole('link', { name: 'Add attendance device' }).click();
     await assertPageTitle(main, 'Add attendance device');
     await assertOnScreen(main.locator('#device-name'));
-    await page.locator('#device-name').fill('Browser lobby clock');
-    await page.locator('#device-host').fill('192.0.2.42');
-    await page.locator('#device-scheme').selectOption('http');
-    await page.locator('#device-port').fill('80');
-    await page.locator('#device-user').fill('demo-user');
-    await page.locator('#device-password').fill('demo-terminal-password');
+    await fillLobbyDeviceForm(page);
     const deviceForm = page.locator('form[action$="/hr/devices"]');
     const invalidFields = await deviceForm.locator(':invalid').evaluateAll((elements) =>
         elements.map((element) => element.name ?? element.tagName));
@@ -156,6 +160,7 @@ try {
     ]);
     assert.equal(saveResponse.status(), 302);
     await page.waitForURL(/\/hr\/devices\/\d+$/);
+    const lobbyDevicePath = new URL(page.url()).pathname;
     await assertPageTitle(main, 'Browser lobby clock');
     assert.ok(!(await page.locator('body').innerText()).includes('demo-terminal-password'));
 
@@ -179,7 +184,29 @@ try {
     console.log('Visible: device create and edit forms, push token and attendance events');
 
     await page.goto(new URL('/hr/devices', baseUrl).href);
-    await page.getByRole('link', { name: 'Browser lobby clock' }).waitFor();
+    await main.getByRole('link', { name: 'Browser lobby clock', exact: true }).click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await main.getByRole('button', { name: 'Retire device', exact: true }).click();
+    await assertPageTitle(main, 'Attendance Devices');
+    assert.equal(await main.getByRole('link', { name: 'Browser lobby clock', exact: true }).count(), 0);
+
+    await main.getByRole('link', { name: 'Add attendance device', exact: true }).click();
+    await fillLobbyDeviceForm(page);
+    await saveButton.click();
+    const validation = main.getByRole('alert');
+    await assertOnScreen(validation.getByText('A device already uses this address and port.', { exact: true }));
+    await validation.getByRole('link', { name: 'Retired devices', exact: true }).click();
+    await assertPageTitle(main, 'Retired devices');
+    const retiredDevice = main.getByRole('row').filter({ hasText: 'Browser lobby clock' });
+    await retiredDevice.getByRole('button', { name: 'Restore device', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === lobbyDevicePath + '/edit');
+    await assertOnScreen(main.getByRole('status').getByText('Device restored with its attendance history. Enable it here when ready.'));
+    assert.equal(await main.getByRole('checkbox', { name: 'Enabled', exact: true }).isChecked(), false);
+    await main.getByRole('link', { name: 'Back to devices', exact: true }).click();
+    const restoredDevice = main.getByRole('row').filter({ hasText: 'Browser lobby clock' });
+    await assertOnScreen(restoredDevice.getByRole('cell', { name: 'Disabled', exact: true }));
+    assert.equal(await restoredDevice.getByRole('link').getAttribute('href'), new URL(lobbyDevicePath, baseUrl).href);
+    console.log('Verified retirement, duplicate address validation and restoration of the same device as disabled.');
 
     await page.goto(new URL('/hr/attendance', baseUrl).href);
     await page.locator('#attendance-from').fill('2026-12-10');

@@ -71,6 +71,9 @@ class DeviceAdministrationTest extends TestCase
         $this->get(route('hr.devices'))->assertOk()->assertSee('Lobby Clock')->assertDontSee('Foreign device');
         $this->get(route('hr.devices.show', $otherDevice))->assertNotFound();
         $this->delete(route('hr.devices.destroy', $otherDevice))->assertNotFound();
+        $otherDevice->delete();
+        $this->get(route('hr.devices', ['retired' => 1]))->assertOk()->assertDontSee('Foreign device');
+        $this->post(route('hr.devices.restore', $otherDevice))->assertNotFound();
 
         DB::table('branch_statuses')->insert(['id' => 2, 'name' => 'Inactive', 'sign' => 'INA', 'color' => 'grey']);
         $this->branch->update(['branch_status_id' => 2]);
@@ -139,6 +142,41 @@ class DeviceAdministrationTest extends TestCase
         $this->assertNull($stored->safe_metadata);
         $this->expectException(LogicException::class);
         $stored->delete();
+    }
+
+    public function test_retired_device_can_be_restored_inactive_with_its_original_history(): void
+    {
+        $manager = $this->createTestUser($this->userForeignKeys)->assignRole('hr_manager');
+        $viewer = $this->createTestUser($this->userForeignKeys + ['username' => 'viewer', 'email' => 'viewer@example.test'])->assignRole('hr_viewer');
+        foreach ([$manager, $viewer] as $user) {
+            DB::table('hr_branch_access')->insert(['user_id' => $user->id, 'branch_id' => $this->branch->id]);
+        }
+
+        $this->actingAs($manager)->post(route('hr.devices.store'), $this->deviceInput())->assertRedirect();
+        $device = Device::query()->sole();
+        app(AttendanceIngestor::class)->ingest($device, [[
+            'external_employee_id' => 'unknown-42', 'direction' => 'in', 'method' => 'card',
+            'occurred_at' => CarbonImmutable::parse('2026-12-10T08:00:00+07:00'),
+        ]], 'pull');
+
+        $this->delete(route('hr.devices.destroy', $device))->assertRedirect(route('hr.devices'));
+        $retired = route('hr.devices', ['retired' => 1]);
+        $restore = route('hr.devices.restore', $device);
+        $this->actingAs($viewer)->get($retired)->assertForbidden();
+        $this->post($restore)->assertForbidden();
+
+        $this->actingAs($manager)->get(route('hr.devices'))->assertOk()->assertDontSee('Lobby Clock');
+        $this->get($retired)->assertOk()->assertSee('Lobby Clock');
+        $this->postJson(route('hr.devices.store'), $this->deviceInput())->assertUnprocessable()
+            ->assertJsonPath('errors.host.0', __('hr-device.endpoint_taken'));
+
+        $this->post($restore)->assertRedirect(route('hr.devices.edit', $device));
+        $this->assertDatabaseHas('hr_devices', ['id' => $device->id, 'active' => false, 'deleted_at' => null, 'push_token_hash' => null]);
+        $this->assertDatabaseHas('hr_audit_entries', ['action' => 'device.restore', 'subject_id' => $device->id, 'user_id' => $manager->id]);
+        $this->assertDatabaseHas('hr_attendance_events', ['device_id' => $device->id, 'external_employee_id' => 'unknown-42']);
+        $this->assertDatabaseCount('hr_devices', 1);
+        $this->get(route('hr.devices'))->assertOk()->assertSee('Lobby Clock');
+        $this->post($restore)->assertNotFound();
     }
 
     public function test_employee_sync_creates_and_audits_a_mapping_and_blocks_existing_unlinked_users(): void
