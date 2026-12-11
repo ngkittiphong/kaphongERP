@@ -7,6 +7,7 @@ use App\Models\Hr\Device;
 use App\Models\Hr\DeviceEmployee;
 use App\Services\Hr\DeviceActivity;
 use App\Services\Hr\DevicePeople;
+use App\Services\Hr\Devices\DeviceAccessPlanException;
 use App\Services\Hr\Devices\DeviceAdapterFactory;
 use App\Services\Hr\HrScope;
 use Illuminate\Contracts\View\View;
@@ -68,6 +69,8 @@ class DevicePeopleController
 
         try {
             $this->people->synchronize($record, $employee, $request->user(), $data['external_id'] ?? null);
+        } catch (DeviceAccessPlanException) {
+            return back()->withErrors(['device' => __('hr-device.access_plan_unconfirmed')]);
         } catch (Throwable) {
             return back()->withErrors(['device' => __('hr-device.employee_sync_failed')]);
         }

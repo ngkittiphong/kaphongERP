@@ -17,6 +17,8 @@
 
 If an address and port are already in use, check **Retired devices**. **Restore device** returns the original record and its attendance history to the device list as disabled. Review the settings, select **Enabled**, and save when the device is ready to use.
 
+ERP super admins can set **Default device access for employee sync** on **Edit device**. Enter the device's approved door number and enabled schedule template number, then save. Run **Sync employee** from **Device employees and enrollment**. Sync assigns the default to active employees who need access and verifies the assignment with the device. Existing access assignments keep their schedules. Clearing both fields stops future default assignments.
+
 ## Attendance
 
 Use **HR Dashboard** for current check-ins and device health. Run **Sync recent attendance** or **Reconcile date range** from device details when records are missing. The **Attendance events** filter shows unmapped identities. Open **Attendance** to correct a daily record with a reason, then use **Attendance Reports** to filter, print or export. [Attendance and reporting](ATTENDANCE.md)

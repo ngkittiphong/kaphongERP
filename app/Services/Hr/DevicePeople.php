@@ -6,6 +6,7 @@ use App\Models\Hr\AttendanceEvent;
 use App\Models\Hr\Device;
 use App\Models\Hr\Employee;
 use App\Models\User;
+use App\Services\Hr\Devices\DeviceAccessPlanException;
 use App\Services\Hr\Devices\DeviceAdapter;
 use App\Services\Hr\Devices\DeviceAdapterFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -67,7 +68,8 @@ class DevicePeople
                 }
                 $link->update(['sync_status' => 'synced', 'last_synced_at' => now('UTC'), 'last_error' => null]);
             } catch (Throwable $exception) {
-                $link->update(['sync_status' => 'failed', 'last_error' => 'employee_sync_failed']);
+                $link->update(['sync_status' => 'failed', 'last_error' => $exception instanceof DeviceAccessPlanException
+                    ? 'access_plan_unconfirmed' : 'employee_sync_failed']);
 
                 throw $exception;
             }

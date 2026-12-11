@@ -45,6 +45,8 @@ Route::prefix('hr')->name('hr.')->middleware(['auth', ForcePasswordChange::class
         Route::get('/{device}', 'show')->whereNumber('device')->middleware('can:hr.devices.view')->name('devices.show');
         Route::get('/{device}/edit', 'edit')->whereNumber('device')->middleware('can:hr.devices.manage')->name('devices.edit');
         Route::put('/{device}', 'update')->whereNumber('device')->middleware('can:hr.devices.manage')->name('devices.update');
+        Route::put('/{device}/default-access', 'updateDefaultAccess')->whereNumber('device')
+            ->middleware('can:hr.devices.manage')->name('devices.default-access');
         Route::delete('/{device}', 'destroy')->whereNumber('device')->middleware('can:hr.devices.manage')->name('devices.destroy');
         Route::post('/{device}/restore', 'restore')->whereNumber('device')->middleware('can:hr.devices.manage')->name('devices.restore');
         Route::post('/{device}/push-token', 'rotatePushToken')->whereNumber('device')

@@ -20,6 +20,7 @@ class DeviceAdapterFactory
                 config('hr.device_networks', []),
             ),
             new DateTimeZone($device->timezone ?: 'Asia/Bangkok'),
+            $device->default_access_plan,
         );
     }
 }

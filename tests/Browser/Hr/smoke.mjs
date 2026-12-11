@@ -168,7 +168,15 @@ try {
     await assertPageTitle(main, 'Edit device');
     await assertOnScreen(main.locator('#device-name'));
     assert.equal(await main.locator('#device-name').inputValue(), 'Browser lobby clock');
-    await page.goBack();
+    await main.getByLabel('Door number', { exact: true }).fill('1');
+    await main.getByLabel('Schedule template number', { exact: true }).fill('4');
+    await main.getByRole('button', { name: 'Save default access', exact: true }).click();
+    await main.getByText('Default access saved. Run employee sync to apply it.', { exact: true }).waitFor();
+    assert.equal(await main.getByLabel('Schedule template number', { exact: true }).inputValue(), '4');
+    await page.goto(new URL(lobbyDevicePath, baseUrl).href);
+    await main.getByRole('link', { name: 'Device employees and enrollment', exact: true }).click();
+    await assertOnScreen(main.getByText('Default on sync: door 1, schedule template 4.', { exact: true }));
+    await main.getByRole('link', { name: 'Device details', exact: true }).click();
 
     await main.getByRole('button', { name: 'Generate HTTP push token', exact: true }).click();
     await assertPageTitle(main, 'HTTP push token');

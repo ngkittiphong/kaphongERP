@@ -6,6 +6,7 @@ use App\Models\Hr\Device;
 use App\Services\Hr\DeviceHost;
 use App\Services\Hr\HrAudit;
 use App\Services\Hr\HrScope;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -68,6 +69,29 @@ class DeviceController
         $device = $this->save($request, $this->find($request, $device));
 
         return to_route('hr.devices.show', $device)->with('hr_status', __('hr-device.saved'));
+    }
+
+    public function updateDefaultAccess(Request $request, int $device): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('super_admin'), 403);
+        $data = $request->validate([
+            'door' => ['present', 'nullable', 'required_with:template', 'integer', 'min:1', 'max:65535'],
+            'template' => ['present', 'nullable', 'required_with:door', 'integer', 'min:1', 'max:65535'],
+        ], [], ['door' => __('hr-device.access_door'), 'template' => __('hr-device.access_template')]);
+        $plan = $data['door'] === null ? null : ['door' => (int) $data['door'], 'template' => (int) $data['template']];
+
+        try {
+            Cache::lock('hr:device-people:'.$device, 150)->block(3, fn () => DB::transaction(function () use ($request, $device, $plan) {
+                $record = $this->scope->forBranches(Device::query(), $request->user())->lockForUpdate()->findOrFail($device);
+                $record->update(['default_access_plan' => $plan]);
+                $this->audit->write($request->user(), 'device.default_access', 'device', $record->id, $record->company_id,
+                    $record->branch_id, ['plan' => $plan]);
+            }));
+        } catch (LockTimeoutException) {
+            return back()->withInput($data)->withErrors(['door' => __('hr-device.access_sync_busy')]);
+        }
+
+        return to_route('hr.devices.edit', $device)->with('hr_status', __('hr-device.access_saved'));
     }
 
     public function destroy(Request $request, int $device): RedirectResponse
@@ -185,6 +209,9 @@ class DeviceController
                 }
 
                 $record->fill($data);
+                if ($record->default_access_plan !== null && $record->isDirty(['branch_id', 'host', 'port', 'scheme'])) {
+                    throw ValidationException::withMessages(['device' => __('hr-device.access_endpoint_locked')]);
+                }
                 if ($record->isDirty(['username', 'password', 'host', 'port', 'scheme', 'active'])) {
                     $record->last_seen_at = null;
                 }

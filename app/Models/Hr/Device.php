@@ -22,6 +22,7 @@ class Device extends Model
         'user_count', 'timezone', 'last_seen_at', 'last_synced_at', 'last_sync_status',
         'attendance_cursor_at', 'push_token_hash',
         'notification_slot', 'notification_backup', 'notification_target_hash',
+        'default_access_plan',
     ];
 
     protected $hidden = ['username', 'password', 'push_token_hash', 'notification_backup', 'notification_target_hash'];
@@ -39,6 +40,7 @@ class Device extends Model
             'attendance_cursor_at' => 'immutable_datetime',
             'notification_slot' => 'integer',
             'notification_backup' => 'encrypted',
+            'default_access_plan' => 'array',
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Hr;
 
+use App\Services\Hr\Devices\DeviceAccessPlanException;
 use App\Services\Hr\Devices\DeviceException;
 use App\Services\Hr\Devices\DigestTransport;
 use App\Services\Hr\Devices\HikvisionDeviceAdapter;
@@ -103,6 +104,41 @@ class HikvisionAdapterTest extends TestCase
         }
 
         Http::assertNothingSent();
+    }
+
+    public function test_employee_sync_updates_and_verifies_default_access(): void
+    {
+        $before = $this->employeeAccessResponse('', [['doorNo' => 1, 'planTemplateNo' => '']]);
+        $plan = [['doorNo' => 1, 'planTemplateNo' => '4']];
+        Http::fakeSequence()->push($before)->push(['UserRightPlanTemplate' => ['enable' => true]])
+            ->push(['statusCode' => 1])->push($this->employeeAccessResponse('1', $plan));
+
+        $this->adapter(defaultAccess: ['door' => 1, 'template' => 4])->upsertUser('SAMPLE01', 'Fixture Person', true);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_contains($request->url(), '/UserInfo/Modify')
+            && $request['UserInfo']['doorRight'] === '1' && $request['UserInfo']['RightPlan'] === $plan);
+    }
+
+    public function test_employee_sync_preserves_assigned_access(): void
+    {
+        $existing = $this->employeeAccessResponse('2', [['doorNo' => 2, 'planTemplateNo' => '3']]);
+        Http::fakeSequence()->push($existing)->push(['statusCode' => 1])->push($existing);
+
+        $this->adapter(defaultAccess: ['door' => 1, 'template' => 4])->upsertUser('SAMPLE01', 'Fixture Person', true);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && ! array_key_exists('doorRight', $request['UserInfo']) && ! array_key_exists('RightPlan', $request['UserInfo']));
+    }
+
+    public function test_employee_sync_detects_when_the_terminal_drops_the_policy(): void
+    {
+        $before = $this->employeeAccessResponse('', []);
+        Http::fakeSequence()->push($before)->push(['UserRightPlanTemplate' => ['enable' => true]])
+            ->push(['statusCode' => 1])->push($before);
+
+        $this->expectException(DeviceAccessPlanException::class);
+        $this->adapter(defaultAccess: ['door' => 1, 'template' => 4])->upsertUser('SAMPLE01', 'Fixture Person', true);
     }
 
     public function test_card_enrollment_never_transfers_an_existing_assignment(): void
@@ -456,11 +492,20 @@ class HikvisionAdapterTest extends TestCase
         return file_get_contents(base_path('tests/Fixtures/Hr/Hikvision/'.$name));
     }
 
-    private function adapter(array $networks = ['192.0.2.4']): HikvisionDeviceAdapter
+    private function employeeAccessResponse(string $doors, array $plans): array
+    {
+        return ['UserInfoSearch' => ['totalMatches' => 1, 'UserInfo' => [[
+            'employeeNo' => 'SAMPLE01', 'name' => 'Fixture Person', 'userType' => 'normal',
+            'doorRight' => $doors, 'RightPlan' => $plans,
+        ]]]];
+    }
+
+    private function adapter(array $networks = ['192.0.2.4'], ?array $defaultAccess = null): HikvisionDeviceAdapter
     {
         return new HikvisionDeviceAdapter(
             new DigestTransport('http', '192.0.2.4', 80, 'mock-device', 'mock-secret', $networks),
             new DateTimeZone('Asia/Bangkok'),
+            $defaultAccess,
         );
     }
 }

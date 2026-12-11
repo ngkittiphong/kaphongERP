@@ -5,6 +5,9 @@
         </ul></div>
     @endif
     <p><a class="btn btn-default" href="{{ route('hr.devices.show', $device) }}">{{ __('hr-device.device_details') }}</a></p>
+    @if($device->default_access_plan)
+        <p>{{ __('hr-device.access_summary', $device->default_access_plan) }}</p>
+    @endif
 
     <section class="panel panel-flat">
         <div class="panel-heading"><h2 class="panel-title">{{ __('hr-device.device_users') }}</h2></div>
@@ -50,7 +53,12 @@
                     <tr>
                         <td>{{ $link->external_employee_id }}</td>
                         <td>{{ $link->employee->employee_code }} · {{ $link->employee->first_name_en }} {{ $link->employee->last_name_en }}</td>
-                        <td>{{ __('hr-device.mapping_'.$link->sync_status) }}</td>
+                        <td>
+                            {{ __('hr-device.mapping_'.$link->sync_status) }}
+                            @if($link->last_error === 'access_plan_unconfirmed')
+                                <br>{{ __('hr-device.access_plan_unconfirmed') }}
+                            @endif
+                        </td>
                         <td>{{ $link->last_synced_at?->setTimezone($device->timezone)->format('Y-m-d H:i:s') ?? '—' }}</td>
                         <td>
                             @can('hr.employees.sync')

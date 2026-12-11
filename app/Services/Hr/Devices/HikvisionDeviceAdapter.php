@@ -33,6 +33,7 @@ final class HikvisionDeviceAdapter implements DeviceAdapter
     public function __construct(
         private readonly DigestTransport $transport,
         private readonly DateTimeZone $timezone,
+        private readonly ?array $defaultAccessPlan = null,
     ) {
         $this->events = new HikvisionEvents($timezone);
     }
@@ -122,7 +123,8 @@ final class HikvisionDeviceAdapter implements DeviceAdapter
         if ($existing['protected'] ?? false) {
             throw new DeviceException('The terminal employee is protected.');
         }
-        $this->writeUser($externalId, $name, $active, $existing !== null);
+        $access = $active && $this->defaultAccessPlan !== null ? $this->accessForSync($existing) : null;
+        $this->writeUser($externalId, $name, $active, $existing !== null, $access);
     }
 
     public function createUser(string $externalId, string $name, bool $active): void
@@ -183,7 +185,7 @@ final class HikvisionDeviceAdapter implements DeviceAdapter
         throw new DeviceException('The temporary record remained after the terminal acknowledged deletion.');
     }
 
-    private function writeUser(string $externalId, string $name, bool $active, bool $exists): void
+    private function writeUser(string $externalId, string $name, bool $active, bool $exists, ?array $access = null): void
     {
         $user = [
             'employeeNo' => $externalId,
@@ -202,15 +204,97 @@ final class HikvisionDeviceAdapter implements DeviceAdapter
             ];
         }
 
-        $this->writeJson(
-            $exists ? 'PUT' : 'POST',
-            self::ACCESS.($exists ? 'UserInfo/Modify' : 'UserInfo/Record'),
-            ['UserInfo' => $user],
-        );
+        if ($access !== null && $access['apply']) {
+            $door = $this->defaultAccessPlan['door'];
+            $user['doorRight'] = (string) $door;
+            $user['RightPlan'] = [['doorNo' => $door, 'planTemplateNo' => (string) $this->defaultAccessPlan['template']]];
+        }
+
+        try {
+            $this->writeJson(
+                $exists ? 'PUT' : 'POST',
+                self::ACCESS.($exists ? 'UserInfo/Modify' : 'UserInfo/Record'),
+                ['UserInfo' => $user],
+            );
+        } catch (DeviceException $exception) {
+            if (! ($access['apply'] ?? false)) {
+                throw $exception;
+            }
+
+            throw new DeviceAccessPlanException('The terminal rejected the employee update with the default access plan.', previous: $exception);
+        }
         $employee = $this->findUser($externalId);
         if ($employee === null || $employee['name'] !== $name || $employee['active'] !== $active) {
             throw new DeviceException('The terminal did not verify the employee update.');
         }
+        if ($access !== null && $employee['access'] !== $access['expected']) {
+            throw new DeviceAccessPlanException('The terminal did not verify the employee access plan.');
+        }
+    }
+
+    private function accessForSync(?array $existing): array
+    {
+        $door = $this->defaultAccessPlan['door'];
+        $template = $this->defaultAccessPlan['template'];
+        $expected = ['doors' => [$door], 'plans' => [$door => [$template]]];
+
+        if ($existing !== null) {
+            $current = $existing['access'];
+            if ($current === null) {
+                throw new DeviceAccessPlanException('The terminal did not report the employee access plan.');
+            }
+            if (array_intersect($current['doors'], array_keys($current['plans'])) !== []) {
+                return ['apply' => false, 'expected' => $current];
+            }
+            if (array_diff($current['doors'], [$door]) !== [] || array_diff_key($current['plans'], $expected['plans']) !== []
+                || array_diff($current['plans'][$door] ?? [], [$template]) !== []) {
+                throw new DeviceAccessPlanException('The employee has a different incomplete access plan.');
+            }
+        }
+
+        try {
+            $config = $this->json('GET', self::ACCESS.'UserRightPlanTemplate/'.$template)['UserRightPlanTemplate'] ?? [];
+        } catch (DeviceException $exception) {
+            throw new DeviceAccessPlanException('The terminal could not read the default access template.', previous: $exception);
+        }
+        if (! filter_var($config['enable'] ?? false, FILTER_VALIDATE_BOOL)) {
+            throw new DeviceAccessPlanException('The selected access template is disabled or unavailable.');
+        }
+
+        return ['apply' => true, 'expected' => $expected];
+    }
+
+    private function userAccess(array $user): ?array
+    {
+        if (! is_string($user['doorRight'] ?? null) || ! is_array($user['RightPlan'] ?? null)) {
+            return null;
+        }
+
+        $plans = [];
+        foreach ($user['RightPlan'] as $row) {
+            if (! is_array($row) || ! is_string($row['planTemplateNo'] ?? '')) {
+                return null;
+            }
+            $door = filter_var($row['doorNo'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $templates = $this->accessNumbers($row['planTemplateNo'] ?? '');
+            if ($door !== false && $templates !== []) {
+                $plans[$door] = array_values(array_unique(array_merge($plans[$door] ?? [], $templates)));
+                sort($plans[$door]);
+            }
+        }
+        ksort($plans);
+
+        return ['doors' => $this->accessNumbers($user['doorRight']), 'plans' => $plans];
+    }
+
+    private function accessNumbers(string $values): array
+    {
+        $numbers = array_filter(array_map(static fn (string $value) => filter_var(trim($value), FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]), explode(',', $values)));
+        $numbers = array_values(array_unique($numbers));
+        sort($numbers);
+
+        return $numbers;
     }
 
     public function deviceTime(): CarbonImmutable
@@ -416,6 +500,7 @@ final class HikvisionDeviceAdapter implements DeviceAdapter
                 'type' => $type,
                 'protected' => $employeeId === '888888' || filter_var($row['localUIRight'] ?? false, FILTER_VALIDATE_BOOL)
                     || ! in_array(strtolower($type), ['normal', 'blacklist'], true),
+                'access' => $this->userAccess($row),
                 'enrollment' => [
                     'face' => isset($row['numOfFace']) ? (int) $row['numOfFace'] : null,
                     'fingerprint' => isset($row['numOfFP']) ? (int) $row['numOfFP'] : null,

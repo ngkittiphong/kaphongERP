@@ -69,4 +69,27 @@
             </form>
         </div>
     </div>
+    @if($device->exists && auth()->user()->hasRole('super_admin'))
+        <section class="panel panel-flat">
+            <div class="panel-heading"><h2 class="panel-title">{{ __('hr-device.default_access') }}</h2></div>
+            <div class="panel-body">
+                <p>{{ __('hr-device.access_help') }}</p>
+                <form class="form-inline" method="POST" action="{{ route('hr.devices.default-access', $device) }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="form-group">
+                        <label for="access-door">{{ __('hr-device.access_door') }}</label>
+                        <input id="access-door" name="door" class="form-control" type="number" min="1" max="65535"
+                            value="{{ old('door', $device->default_access_plan['door'] ?? null) }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="access-template">{{ __('hr-device.access_template') }}</label>
+                        <input id="access-template" name="template" class="form-control" type="number" min="1" max="65535"
+                            value="{{ old('template', $device->default_access_plan['template'] ?? null) }}">
+                    </div>
+                    <button type="submit" class="btn btn-primary">{{ __('hr-device.save_access') }}</button>
+                </form>
+            </div>
+        </section>
+    @endif
 </x-hr-layout>

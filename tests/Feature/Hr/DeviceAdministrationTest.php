@@ -13,7 +13,9 @@ use App\Services\Hr\Devices\DeviceAdapterFactory;
 use Carbon\CarbonImmutable;
 use Database\Seeders\HrPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use LogicException;
 use Mockery;
 use Spatie\Permission\Models\Role;
@@ -114,6 +116,29 @@ class DeviceAdministrationTest extends TestCase
         $this->assertSoftDeleted($device);
     }
 
+    public function test_only_super_admins_can_configure_the_default_access_plan_as_a_pair(): void
+    {
+        $manager = $this->createTestUser($this->userForeignKeys)->assignRole('hr_manager');
+        DB::table('hr_branch_access')->insert(['user_id' => $manager->id, 'branch_id' => $this->branch->id]);
+        $this->actingAs($manager)->post(route('hr.devices.store'), $this->deviceInput())->assertRedirect();
+        $device = Device::query()->sole();
+        $url = route('hr.devices.default-access', $device);
+        $this->put($url, ['door' => 1, 'template' => 4])->assertForbidden();
+
+        $super = $this->createTestUser($this->userForeignKeys + ['username' => 'root', 'email' => 'root@example.test']);
+        $super->assignRole(Role::findOrCreate('super_admin', 'web'));
+        $this->actingAs($super)->putJson($url, ['door' => 1, 'template' => null])->assertUnprocessable()
+            ->assertJsonValidationErrors('template');
+        $this->put($url, ['door' => 1, 'template' => 4])->assertRedirect(route('hr.devices.edit', $device));
+        $this->assertSame(['door' => 1, 'template' => 4], $device->fresh()->default_access_plan);
+        $this->assertDatabaseHas('hr_audit_entries', ['action' => 'device.default_access', 'subject_id' => $device->id]);
+
+        $this->actingAs($manager)->putJson(route('hr.devices.update', $device), array_replace($this->deviceInput(), ['port' => 8080]))
+            ->assertUnprocessable()->assertJsonValidationErrors('device');
+        $this->actingAs($super)->put($url, ['door' => null, 'template' => null])->assertRedirect();
+        $this->assertNull($device->fresh()->default_access_plan);
+    }
+
     public function test_ingestion_is_append_only_and_deduplicates_across_transports(): void
     {
         $device = Device::query()->create([
@@ -142,6 +167,47 @@ class DeviceAdministrationTest extends TestCase
         $this->assertNull($stored->safe_metadata);
         $this->expectException(LogicException::class);
         $stored->delete();
+    }
+
+    public function test_employee_sync_records_an_unconfirmed_plan_and_can_retry(): void
+    {
+        $manager = $this->createTestUser($this->userForeignKeys)->assignRole('hr_manager');
+        DB::table('hr_branch_access')->insert(['user_id' => $manager->id, 'branch_id' => $this->branch->id]);
+        $this->actingAs($manager)->post(route('hr.devices.store'), $this->deviceInput())->assertRedirect();
+        $device = Device::query()->sole();
+        $device->update(['default_access_plan' => ['door' => 1, 'template' => 4]]);
+        $employee = Employee::query()->create([
+            'company_id' => $this->branch->company_id, 'branch_id' => $this->branch->id,
+            'employee_code' => 'SYNC-01', 'first_name_en' => 'Fixture', 'last_name_en' => 'Employee',
+        ]);
+        $device->mappings()->create(['employee_id' => $employee->id, 'external_employee_id' => 'SYNC-01', 'sync_status' => 'linked']);
+
+        config(['hr.device_networks' => ['192.0.2.2']]);
+        $persist = false;
+        $user = ['employeeNo' => 'SYNC-01', 'name' => 'Fixture Employee', 'userType' => 'normal', 'doorRight' => '', 'RightPlan' => []];
+        Http::fake(function (Request $request) use (&$persist, &$user) {
+            return match (parse_url($request->url(), PHP_URL_PATH)) {
+                '/ISAPI/AccessControl/UserInfo/Search' => Http::response(['UserInfoSearch' => ['totalMatches' => 1, 'UserInfo' => [$user]]]),
+                '/ISAPI/AccessControl/UserRightPlanTemplate/4' => Http::response(['UserRightPlanTemplate' => ['enable' => true]]),
+                '/ISAPI/AccessControl/UserInfo/Modify' => (function () use ($request, $persist, &$user) {
+                    $this->assertSame('1', $request['UserInfo']['doorRight']);
+                    $this->assertSame([['doorNo' => 1, 'planTemplateNo' => '4']], $request['UserInfo']['RightPlan']);
+                    if ($persist) {
+                        $user = $request['UserInfo'];
+                    }
+
+                    return Http::response(['statusCode' => 1]);
+                })(),
+            };
+        });
+
+        $url = route('hr.devices.people.sync', $device);
+        $this->post($url, ['employee_id' => $employee->id])->assertSessionHasErrors(['device' => __('hr-device.access_plan_unconfirmed')]);
+        $this->assertDatabaseHas('hr_device_employees', ['employee_id' => $employee->id, 'sync_status' => 'failed', 'last_error' => 'access_plan_unconfirmed']);
+
+        $persist = true;
+        $this->post($url, ['employee_id' => $employee->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('hr_device_employees', ['employee_id' => $employee->id, 'sync_status' => 'synced', 'last_error' => null]);
     }
 
     public function test_retired_device_can_be_restored_inactive_with_its_original_history(): void
