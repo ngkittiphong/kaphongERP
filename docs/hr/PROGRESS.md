@@ -1,5 +1,7 @@
 # HR progress
 
+- On 2026-12-12, completed the remaining HR UI refinement. Organization uses the ERP panel/table patterns with search, status filter and employee counts. Dashboard, attendance filters/correction history, reports and device inventory/subpages now use established ERP styling; device sections are linked as tabs and sync history shows completion/duration. HR branch access is constrained to the viewport on mobile. No global HR settings route or chart component exists, so the UI does not add a duplicate settings system or fabricated chart. Browser screenshots and the final matrix are recorded in VERIFICATION. Existing Employees layout was preserved aside from fixing an empty Livewire click modifier that produced a browser parser error.
+
 - Started on 2026-12-11 in Asia/Bangkok. Baseline commit is `c7ceb91`. The working branch is `feature/hr-attendance`. The existing `postcss.config.js` edit is outside the HR work.
 - The environment reports PHP 8.3.36, Node.js 22.23.4, Composer 2.10.3, Codex CLI 0.177.1 and Laravel 11.40.0. The native team uses GPT-6 Luna for organization CRUD and GPT-6.2 Sol for device integration and attendance business logic.
 - HR uses explicit branch grants for non-super-admin ERP users. HR record queries must authorize the requested object independently of form controls or remembered IDs.

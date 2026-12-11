@@ -1,4 +1,5 @@
 <x-hr-layout :title="__('hr-device.settings').' · '.$device->name">
+    @include('hr.devices.navigation')
     <div class="panel panel-flat">
         <div class="panel-body">
             @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
@@ -27,7 +28,6 @@
                 </form>
             @endif
             @include('hr.devices.push-settings')
-            <a class="btn btn-default" href="{{ route('hr.devices.show', $device) }}">{{ __('hr-device.device_details') }}</a>
         </div>
     </div>
 </x-hr-layout>

@@ -16,9 +16,22 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage();
 const appErrors = [];
+const browserErrors = [];
 page.on('response', (response) => {
     if (new URL(response.url()).origin === baseUrl.origin && response.status() >= 500) {
         appErrors.push(new URL(response.url()).pathname);
+    }
+});
+page.on('pageerror', (error) => {
+    const path = new URL(page.url()).pathname;
+    if (path.startsWith('/hr') || path === '/menu/menu_user') {
+        browserErrors.push({ kind: 'pageerror', path, message: error.message, stack: error.stack });
+    }
+});
+page.on('console', (message) => {
+    const path = new URL(page.url()).pathname;
+    if (message.type() === 'error' && (path.startsWith('/hr') || path === '/menu/menu_user')) {
+        browserErrors.push({ kind: 'console', path, message: message.text(), location: message.location() });
     }
 });
 
@@ -46,6 +59,7 @@ const hrPages = [
 ];
 
 async function assertOnScreen(locator) {
+    await locator.scrollIntoViewIfNeeded();
     await locator.waitFor({ state: 'visible', timeout: 3500 });
     const visibility = await locator.evaluate((element) => {
         const box = element.getBoundingClientRect();
@@ -57,8 +71,10 @@ async function assertOnScreen(locator) {
         return {
             box: box.toJSON(),
             hit: hit ? hit.tagName + '.' + hit.className : null,
+            hitBelongsToTarget: hit && (element.contains(hit) || hit.contains(element) || element.parentElement?.contains(hit)),
             visible: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight &&
-                box.right <= innerWidth && !transparent && element.contains(hit),
+                box.right <= innerWidth && !transparent && Boolean(hit &&
+                    (element.contains(hit) || hit.contains(element) || element.parentElement?.contains(hit))),
         };
     });
     assert.ok(visibility.visible, 'Content must be within the viewport and uncovered. ' + JSON.stringify(visibility));
@@ -94,9 +110,17 @@ async function checkHrPages(tab, viewport, useSidebar) {
             const main = tab.getByRole('main');
             await assertPageTitle(main, title);
             await assertOnScreen(main.getByText(content, { exact: true }).first());
+            const overflow = await tab.evaluate(() => ({
+                width: window.innerWidth,
+                documentWidth: document.documentElement.scrollWidth,
+                viewportOverflow: document.documentElement.scrollWidth > window.innerWidth,
+            }));
+            assert.equal(overflow.viewportOverflow, false, 'The page must not cause horizontal document scrolling. ' + JSON.stringify(overflow));
             console.log('Visible at %dx%d: %s', viewport.width, viewport.height, path);
-            if (path === '/hr' && process.env.HR_BROWSER_ARTIFACTS) {
-                await tab.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'hr-dashboard-' + viewport.width + '.png') });
+            if (process.env.HR_BROWSER_ARTIFACTS) {
+                const slug = path.slice(1).replaceAll('/', '-').replaceAll('.', '-');
+                await tab.evaluate(() => window.scrollTo(0, 0));
+                await tab.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, slug + '-' + viewport.width + '.png'), fullPage: true });
             }
         } catch (error) {
             failures.push(path + ': ' + error.message);
@@ -125,7 +149,29 @@ try {
         await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'user-management-desktop.png'), fullPage: true });
     }
 
-    await checkHrPages(page, { width: 2560, height: 840 }, true);
+    for (const width of [1920, 1440, 1280, 768, 390]) {
+        await checkHrPages(page, { width, height: width === 390 ? 844 : 900 }, width > 768);
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(new URL('/hr/organization', baseUrl).href);
+    await page.getByRole('button', { name: 'Add department', exact: true }).click();
+    await page.locator('#nameEn').fill('Browser Department');
+    await page.locator('#nameTh').fill('แผนกทดสอบ');
+    await page.locator('#code').fill('BROWSER-DEPT-01');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const departmentRow = page.getByRole('row').filter({ hasText: 'BROWSER-DEPT-01' });
+    await departmentRow.waitFor();
+    await page.locator('#organizationSearch').fill('BROWSER-DEPT-01');
+    await departmentRow.waitFor();
+    await page.locator('#organizationSearch').fill('');
+    await departmentRow.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByLabel('Active', { exact: true }).uncheck();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.locator('#organizationStatus').selectOption('inactive');
+    await departmentRow.waitFor();
+    await page.locator('#organizationStatus').selectOption('');
+    console.log('Verified organization add, edit, active status filter and search.');
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(new URL('/hr/employees', baseUrl).href);
@@ -186,8 +232,29 @@ try {
     if (process.env.HR_BROWSER_ARTIFACTS) {
         await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-thai-desktop.png'), fullPage: true });
     }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(new URL('/hr/organization', baseUrl).href);
+    await assertOnScreen(page.locator('#organizationSearch'));
+    await page.locator('#organizationStatus').waitFor({ state: 'visible' });
+    if (process.env.HR_BROWSER_ARTIFACTS) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'organization-thai-1440.png'), fullPage: true });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(new URL('/hr/devices', baseUrl).href);
+    await page.getByRole('main').getByRole('heading', { level: 1 }).waitFor({ state: 'visible' });
+    await page.getByRole('main').locator('.table-responsive').waitFor({ state: 'visible' });
+    await page.goto(new URL('/hr/reports', baseUrl).href);
+    await assertOnScreen(page.locator('#attendance-period'));
+    const thaiReportOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    assert.equal(thaiReportOverflow, false, 'Thai report controls must fit the mobile viewport.');
+    if (process.env.HR_BROWSER_ARTIFACTS) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'reports-thai-390.png'), fullPage: true });
+    }
     const englishLocale = await page.goto(new URL('/debug/set-locale/en', baseUrl).href);
     assert.equal((await englishLocale.json()).current_locale, 'en');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(new URL('/hr/employees', baseUrl).href);
 
     const main = page.getByRole('main');
@@ -312,6 +379,7 @@ try {
     await page.getByRole('button', { name: 'Correct attendance' }).click();
     await page.locator('#attendance-departure').fill('2026-12-10T17:00');
     await page.locator('#attendance-reason').fill('Verified paper checkout');
+    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Save correction' }).click();
     await page.getByText('Attendance correction saved.').waitFor();
     await page.getByText('Verified paper checkout').waitFor();
@@ -341,7 +409,6 @@ try {
         await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-mobile.png'), fullPage: true });
     }
 
-    await checkHrPages(page, { width: 390, height: 844 }, false);
     await page.goto(new URL('/hr/reports', baseUrl).href);
     await page.getByRole('button', { name: 'Apply filters' }).click({ trial: true });
 
@@ -395,6 +462,7 @@ try {
     assert.equal(deniedEmployeeAttendance.status(), 403);
 
     assert.deepEqual(appErrors, []);
+    assert.deepEqual(browserErrors, [], 'The HR pages must not log browser console or script errors.');
     console.log('Browser HR smoke passed: page visibility, employee details, device setup, settings, mappings and enrollment screens, event filters, attendance correction, monthly report, CSV, print and viewer authorization.');
 } finally {
     await browser.close();

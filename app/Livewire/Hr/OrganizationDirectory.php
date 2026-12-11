@@ -14,6 +14,10 @@ class OrganizationDirectory extends Component
 {
     public ?int $companyId = null;
 
+    public string $search = '';
+
+    public string $status = '';
+
     public string $kind = 'department';
 
     public bool $showForm = false;
@@ -122,11 +126,29 @@ class OrganizationDirectory extends Component
     public function render(HrScope $scope)
     {
         $companies = $scope->companies(auth()->user())->orderBy('id')->get();
+        $search = trim($this->search);
+        $status = in_array($this->status, ['active', 'inactive'], true) ? $this->status : null;
         $departments = $this->companyId
-            ? $scope->forCompanies(Department::query(), auth()->user())->where('company_id', $this->companyId)->orderBy('name_en')->get()
+            ? $scope->forCompanies(Department::query(), auth()->user())->where('company_id', $this->companyId)
+                ->withCount('employees')
+                ->when($status !== null, fn ($query) => $query->where('active', $status === 'active'))
+                ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
+                    $query->where('name_en', 'like', '%'.$search.'%')
+                        ->orWhere('name_th', 'like', '%'.$search.'%')
+                        ->orWhere('code', 'like', '%'.$search.'%');
+                }))
+                ->orderBy('name_en')->get()
             : collect();
         $positions = $this->companyId
-            ? $scope->forCompanies(Position::query(), auth()->user())->where('company_id', $this->companyId)->orderBy('title_en')->get()
+            ? $scope->forCompanies(Position::query(), auth()->user())->where('company_id', $this->companyId)
+                ->withCount('employees')
+                ->when($status !== null, fn ($query) => $query->where('active', $status === 'active'))
+                ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
+                    $query->where('title_en', 'like', '%'.$search.'%')
+                        ->orWhere('title_th', 'like', '%'.$search.'%')
+                        ->orWhere('code', 'like', '%'.$search.'%');
+                }))
+                ->orderBy('title_en')->get()
             : collect();
 
         return view('livewire.hr.organization-directory', compact('companies', 'departments', 'positions'))

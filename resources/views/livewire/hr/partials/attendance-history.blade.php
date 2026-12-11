@@ -1,8 +1,8 @@
 @if($history)
     @php($display = \App\Services\Hr\AttendancePresentation::class)
-    <section class="card mb-3" wire:key="attendance-history-{{ $history->id }}">
-        <div class="card-body">
-            <h2 class="h5">{{ __('hr_attendance.history') }}</h2>
+    <section class="panel panel-flat" wire:key="attendance-history-{{ $history->id }}">
+        <div class="panel-heading"><h2 class="panel-title">{{ __('hr_attendance.history') }}</h2></div>
+        <div class="panel-body">
             <p>{{ $display::employeeName($history->employee) }} · {{ $history->work_date }}</p>
             <div class="table-responsive">
                 <table class="table">
@@ -31,7 +31,7 @@
                         @endforelse
                     </tbody>
                 </table>
-                {{ $corrections->links() }}
+                <div class="hr-pagination">{{ $corrections->links() }}</div>
             </div>
         </div>
     </section>

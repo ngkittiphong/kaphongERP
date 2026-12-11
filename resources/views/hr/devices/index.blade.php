@@ -16,12 +16,12 @@
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead><tr>
-                        <th>{{ __('hr-device.name') }}</th><th>{{ __('hr-common.branch') }}</th>
+                        <th>{{ __('hr-device.name') }}</th><th>{{ __('hr-common.branch') }}</th><th>{{ __('hr-device.model') }}</th>
                         <th>{{ __('hr-device.address') }}</th><th>{{ __('hr-device.status') }}</th>
                         @if($retired)
                             <th>{{ __('hr-device.operation') }}</th>
                         @else
-                            <th>{{ __('hr-device.last_contact') }}</th><th>{{ __('hr-device.last_sync') }}</th>
+                        <th>{{ __('hr-device.last_contact') }}</th><th>{{ __('hr-device.last_sync') }}</th>
                             <th>{{ __('hr-device.next_sync') }}</th>
                         @endif
                     </tr></thead>
@@ -34,12 +34,13 @@
                                 @else
                                     <a href="{{ route('hr.devices.show', $device) }}">{{ $device->name }}</a>
                                 @endif
-                                <br>{{ $device->location }}
+                                @if($device->location)<br><span class="text-muted">{{ $device->location }}</span>@endif
                             </td>
-                            <td>{{ $device->branch?->name_th }}</td>
+                            <td>{{ $device->branch?->name_th ?: $device->branch?->name_en }}</td>
+                            <td>{{ $device->model ?: '—' }}</td>
                             <td>{{ $device->scheme }} · {{ $device->host }} · {{ $device->port }}</td>
                             @if($retired)
-                                <td>{{ __('hr-device.retired_status') }}</td>
+                                <td><span class="label label-default">{{ __('hr-device.retired_status') }}</span></td>
                                 <td>
                                     <form method="POST" action="{{ route('hr.devices.restore', $device) }}">
                                         @csrf
@@ -47,14 +48,14 @@
                                     </form>
                                 </td>
                             @else
-                                <td>{{ __('hr-device.'.(!$device->active ? 'inactive' : ($device->online() ? 'online' : 'offline'))) }}</td>
+                                <td><span class="label label-{{ !$device->active ? 'default' : ($device->online() ? 'success' : 'danger') }}">{{ __('hr-device.'.(!$device->active ? 'inactive' : ($device->online() ? 'online' : 'offline'))) }}</span></td>
                                 <td>{{ AttendancePresentation::localTime($device->getRawOriginal('last_seen_at'), timezone: $device->timezone) ?: '—' }}</td>
                                 <td>{{ AttendancePresentation::localTime($device->getRawOriginal('last_synced_at'), timezone: $device->timezone) ?: '—' }}</td>
                                 <td>@include('hr.devices.next-sync')</td>
                             @endif
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $retired ? 5 : 7 }}">{{ __('hr-common.no_results') }}</td></tr>
+                        <tr><td class="text-muted text-center" colspan="{{ $retired ? 6 : 8 }}">{{ __('hr-common.no_results') }}</td></tr>
                     @endforelse
                     </tbody>
                 </table>

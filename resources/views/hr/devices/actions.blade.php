@@ -14,14 +14,6 @@
     </div>
 @endcan
 
-@can('hr.attendance.view')
-    <a class="btn btn-default" href="{{ route('hr.devices.events', $device) }}">{{ __('hr-device.events') }}</a>
-@endcan
-
-@if($device->active && auth()->user()->can('hr.employees.view'))
-    <a class="btn btn-default" href="{{ route('hr.devices.people', $device) }}">{{ __('hr-device.people') }}</a>
-@endif
-
 @can('hr.devices.manage')
     @if($device->active)
         <div class="form-group">
@@ -29,7 +21,6 @@
                 @csrf
                 <button type="submit" class="btn btn-primary">{{ __('hr-device.operation_probe') }}</button>
             </form>
-            <a class="btn btn-default" href="{{ route('hr.devices.settings', $device) }}">{{ __('hr-device.settings') }}</a>
         </div>
         <div class="form-group">
             <form action="{{ route('hr.devices.attendance-sync', $device) }}" method="POST" class="form-inline">

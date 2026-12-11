@@ -1,10 +1,10 @@
 <x-hr-layout :title="__('hr-device.people').' · '.$device->name">
+    @include('hr.devices.navigation')
     @if($errors->any())
         <div class="alert alert-danger" role="alert"><ul>
             @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
         </ul></div>
     @endif
-    <p><a class="btn btn-default" href="{{ route('hr.devices.show', $device) }}">{{ __('hr-device.device_details') }}</a></p>
     @if($device->default_access_plan)
         <p>{{ __('hr-device.access_summary', $device->default_access_plan) }}</p>
     @endif

@@ -65,7 +65,7 @@
                                                     <img src="{{ $employee->photo_path ? route('hr.employees.photo', $employee) : asset('assets/images/faces/face_default.png') }}" class="img-circle employee-avatar" alt="{{ __('hr-employee.profile_photo') }}" loading="lazy">
                                                 </div>
                                                 <div class="media-body">
-                                                    <a class="media-heading text-size-extralarge text-dark" href="{{ route('hr.employees.show', $employee) }}" wire:click.stop>{{ $employeeName }}</a>
+                                                    <a class="media-heading text-size-extralarge text-dark" href="{{ route('hr.employees.show', $employee) }}" x-on:click.stop>{{ $employeeName }}</a>
                                                     <span class="text-size-small text-muted">{{ $employee->employee_code }}@if($employee->user?->profile?->nickname) · {{ $employee->user->profile->nickname }}@endif</span>
                                                     <span class="text-size-small text-muted">{{ app()->getLocale() === 'th' ? ($employee->department?->name_th ?: $employee->department?->name_en) : $employee->department?->name_en }}</span>
                                                 </div>

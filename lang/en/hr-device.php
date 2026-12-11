@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'device_navigation' => 'Device sections',
     'add' => 'Add attendance device',
     'edit' => 'Edit device',
     'name' => 'Device name',
@@ -39,6 +40,8 @@ return [
     'history' => 'Device activity history',
     'operation' => 'Operation',
     'started' => 'Started',
+    'finished' => 'Completed',
+    'duration' => 'Duration',
     'received' => 'Received',
     'inserted' => 'Added',
     'failure' => 'Failure code',

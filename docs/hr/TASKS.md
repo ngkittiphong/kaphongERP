@@ -1,5 +1,17 @@
 # HR implementation and verification tasks
 
+## Complete HR UI/UX refinement
+
+| Task | Pages covered | Acceptance | Evidence | Status |
+| --- | --- | --- | --- | --- |
+| HR-UI-02 | Dashboard | ERP panel/card and table styling; scoped attendance/device counts; recent raw events show source and employee mapping; no fabricated chart or absence classification. | Five-width Playwright screenshots and isolated fixture; see VERIFICATION. | VERIFIED |
+| HR-UI-03 | Departments and positions | ERP form controls/panels/tables; company selector, searchable names/codes, active filter, employee counts, status badges, permission-gated actions and automatic Livewire refresh. | Browser CRUD/search/status checks for departments; HR PHPUnit organization CRUD and scope tests. | VERIFIED |
+| HR-UI-04 | Device inventory, overview, users, events, synchronization, history and settings | Device section navigation; connection badges and persisted metadata; history includes completion and elapsed duration; existing actions remain permission-gated. | Browser device CRUD, settings, sync controls, event filters and enrollment; five-width inventory screenshots. | VERIFIED |
+| HR-UI-05 | Attendance register and correction history | ERP filters, responsive tables, attendance badges, raw-event preservation notice, correction confirmation and audit history. | Browser correction save/history and filter checks; HR tests and screenshots. | VERIFIED |
+| HR-UI-06 | Attendance reports and print/export | ERP filters/actions/table; correction status and inferred origins; elapsed-time notice; CSV and print remain filter-consistent. | Browser monthly report, CSV BOM/content, print and permission denial. | VERIFIED |
+| HR-UI-07 | HR branch access and responsive shell | Existing access workflow retained; all five requested widths avoid horizontal document scrolling; English and Thai locale checks. | Isolated browser route, viewport and permission checks. | VERIFIED |
+| HR-UI-08 | HR global settings inventory | No global HR settings route/store exists. Timezone uses `config('hr.timezone')`; supported device settings remain on device Settings. No duplicate or placeholder page was added. | Audit of `routes/hr.php` and current configuration references. | DOCUMENTED |
+
 ## Phase 1 synchronization verification
 
 | Task | Acceptance evidence | Status |

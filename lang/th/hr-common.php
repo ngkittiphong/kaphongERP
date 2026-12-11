@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'loading' => 'กำลังโหลด',
     'hr' => 'ทรัพยากรบุคคล',
     'organization' => 'โครงสร้างองค์กร',
     'employees' => 'พนักงาน',

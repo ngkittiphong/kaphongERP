@@ -1,5 +1,5 @@
 <x-hr-layout :title="__('hr-common.access')">
-    <div class="panel panel-flat">
+    <div class="panel panel-flat" style="overflow-x: hidden;">
         <div class="panel-body">
             <p>{{ __('hr-common.access_help') }}</p>
             <form action="{{ route('hr.access') }}" method="GET" class="form-inline">

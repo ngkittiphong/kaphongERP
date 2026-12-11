@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'loading' => 'Loading',
     'hr' => 'Human Resources',
     'organization' => 'Organization',
     'employees' => 'Employees',
