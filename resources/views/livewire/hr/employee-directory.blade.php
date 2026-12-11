@@ -45,7 +45,7 @@
                                         @php($employeeName = app()->getLocale() === 'th'
                                             ? trim(($employee->first_name_th ?: $employee->first_name_en).' '.($employee->last_name_th ?: $employee->last_name_en))
                                             : trim($employee->first_name_en.' '.$employee->last_name_en))
-                                        <tr wire:key="employee-{{ $employee->id }}" class="lease-order-row {{ $selectedEmployee?->id === $employee->id ? 'active' : '' }}" wire:click="selectEmployee({{ $employee->id }})" wire:keydown.enter="selectEmployee({{ $employee->id }})" tabindex="0" aria-current="{{ $selectedEmployee?->id === $employee->id ? 'true' : 'false' }}">
+                                        <tr wire:key="employee-{{ $employee->id }}" class="lease-order-row {{ $selectedEmployee?->id === $employee->id ? 'active' : '' }}" wire:click="selectEmployee({{ $employee->id }})" wire:keydown.enter="selectEmployee({{ $employee->id }})" wire:keydown.space.prevent="selectEmployee({{ $employee->id }})" tabindex="0" aria-current="{{ $selectedEmployee?->id === $employee->id ? 'true' : 'false' }}">
                                             <td>
                                                 <div class="media-left">
                                                     <img src="{{ $employee->photo_path ? route('hr.employees.photo', $employee) : asset('assets/images/faces/face_default.png') }}" class="img-circle employee-avatar" alt="{{ __('hr-employee.profile_photo') }}" loading="lazy">
@@ -140,7 +140,7 @@
                                     @elseif($activeTab === 'employment')
                                         <dl class="dl-horizontal"><dt>{{ __('hr-employee.department') }}</dt><dd>{{ app()->getLocale() === 'th' ? ($selectedEmployee->department?->name_th ?: $selectedEmployee->department?->name_en) : ($selectedEmployee->department?->name_en ?: __('hr-employee.none')) }}</dd><dt>{{ __('hr-employee.position') }}</dt><dd>{{ app()->getLocale() === 'th' ? ($selectedEmployee->position?->title_th ?: $selectedEmployee->position?->title_en) : ($selectedEmployee->position?->title_en ?: __('hr-employee.none')) }}</dd><dt>{{ __('hr-employee.branch') }}</dt><dd>{{ app()->getLocale() === 'th' ? ($selectedEmployee->branch?->name_th ?: $selectedEmployee->branch?->name_en) : $selectedEmployee->branch?->name_en }}</dd><dt>{{ __('hr-employee.employment_start_date') }}</dt><dd>{{ $selectedEmployee->employment_start_date?->format('Y-m-d') ?: __('hr-employee.none') }}</dd><dt>{{ __('hr-employee.employment_status') }}</dt><dd>{{ __('hr-employee.'.$selectedEmployee->employment_status) }}</dd></dl>
                                     @elseif($activeTab === 'biometric')
-                                        <div class="alert alert-info"><strong>{{ __('hr-employee.enrollment_status') }}</strong><p>{{ __('hr-employee.biometric_not_on_profile') }}</p><a href="{{ route('hr.devices') }}" class="btn btn-default btn-sm">{{ __('hr-employee.open_device_enrollment') }}</a></div>
+                                        <div class="alert alert-info"><strong>{{ __('hr-employee.enrollment_status') }}</strong><p>{{ __('hr-employee.biometric_not_on_profile') }}</p>@can('hr.devices.view')<a href="{{ route('hr.devices') }}" class="btn btn-default btn-sm">{{ __('hr-employee.open_devices') }}</a>@endcan</div>
                                         <ul class="list-unstyled"><li>{{ __('hr-employee.face_registration') }}: {{ __('hr-employee.check_on_device') }}</li><li>{{ __('hr-employee.fingerprint_registration') }}: {{ __('hr-employee.check_on_device') }}</li><li>{{ __('hr-employee.rfid_registration') }}: {{ __('hr-employee.check_on_device') }}</li></ul>
                                     @elseif($activeTab === 'devices')
                                         @if($deviceMappings->isNotEmpty())
@@ -177,6 +177,7 @@
     .employee-avatar { width: 42px; height: 42px; object-fit: cover; }
     .employee-list-table .media-body > span, .employee-list-table .media-body > a { display: block; }
     .employee-list-table tr.active { background-color: #f5f5f5; }
+    .employee-list-table tr:focus-visible { outline: 2px solid #4da6e8; outline-offset: -2px; }
     .employee-profile-avatar { width: 200px; height: 200px; margin: 0 auto; overflow: hidden; border-radius: 50%; background: #f5f5f5; }
     .employee-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .employee-profile-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }

@@ -139,6 +139,7 @@ try {
     assert.equal(await employeeListRow.getAttribute('aria-current'), 'true');
     await page.getByRole('tab', { name: 'Biometric enrollment' }).click();
     await assertOnScreen(page.getByText('Biometric status is maintained by each attendance device', { exact: false }));
+    assert.equal(await page.getByRole('link', { name: 'Open attendance devices', exact: true }).count(), 1);
     await page.getByRole('tab', { name: 'Device assignment' }).click();
     await page.getByRole('tab', { name: 'Attendance' }).click();
     await page.getByRole('tab', { name: 'Activity log' }).click();
@@ -155,6 +156,10 @@ try {
     await page.locator('#firstNameEn').fill('Updated');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('row').filter({ hasText: 'Updated Employee' }).waitFor();
+    const updatedEmployeeRow = page.getByRole('row').filter({ hasText: 'Updated Employee' });
+    await updatedEmployeeRow.press('Space');
+    assert.equal(await updatedEmployeeRow.getAttribute('aria-current'), 'true');
+    assert.equal(await updatedEmployeeRow.evaluate((row) => getComputedStyle(row).outlineStyle), 'solid');
     await page.locator('#employeeSearch').fill('BROWSER-EMP-02');
     await page.getByRole('row').filter({ hasText: 'BROWSER-EMP-02' }).waitFor();
     await page.locator('#employeeSearch').fill('');
@@ -359,7 +364,16 @@ try {
     assert.equal(await employeeViewer.getByRole('tab', { name: 'Device assignment', exact: true }).count(), 0);
     assert.equal(await employeeViewer.getByRole('button', { name: 'Add employee', exact: true }).count(), 0);
     assert.equal(await employeeViewer.getByRole('button', { name: 'Edit employee', exact: true }).count(), 0);
+    await employeeViewer.getByRole('tab', { name: 'Biometric enrollment' }).click();
+    await employeeViewer.getByText('Biometric status is maintained by each attendance device', { exact: false }).waitFor();
+    assert.equal(await employeeViewer.getByRole('link', { name: 'Open attendance devices', exact: true }).count(), 0);
     const employeeWireId = await employeeViewer.locator('.employee-directory').getAttribute('wire:id');
+    const [deniedEmployeeDevice] = await Promise.all([
+        employeeViewer.waitForResponse((response) => response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/livewire/update'),
+        employeeViewer.evaluate((wireId) => { void window.Livewire.find(wireId).$call('selectTab', 'devices'); }, employeeWireId),
+    ]);
+    assert.equal(deniedEmployeeDevice.status(), 403);
     const [deniedEmployeeAttendance] = await Promise.all([
         employeeViewer.waitForResponse((response) => response.request().method() === 'POST' &&
             new URL(response.url()).pathname === '/livewire/update'),
