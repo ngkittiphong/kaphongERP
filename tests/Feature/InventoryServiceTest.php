@@ -9,6 +9,8 @@ use App\Services\InventoryService;
 use App\Models\Warehouse;
 use App\Models\Product;
 use App\Models\Branch;
+use App\Models\BranchStatus;
+use Database\Seeders\MoveTypeSeeder;
 use App\Models\Company;
 use App\Models\User;
 use App\Models\WarehouseStatus;
@@ -36,14 +38,15 @@ class InventoryServiceTest extends TestCase
 
     private function createTestData()
     {
+        $this->seed(MoveTypeSeeder::class);
+
         // Create user
         $user = User::create([
             'username' => 'testuser',
             'email' => 'test@example.com',
             'password' => bcrypt('password'),
-            'profile_id' => 1,
-            'user_status_id' => 1,
-            'user_type_id' => 1
+            'user_status_id' => $this->createTestUserStatus()->id,
+            'user_type_id' => $this->createTestUserType()->id,
         ]);
 
         // Create company
@@ -62,7 +65,7 @@ class InventoryServiceTest extends TestCase
             'address_en' => 'Test Address',
             'phone_number' => '0123456789',
             'email' => 'test@example.com',
-            'is_active' => 1,
+            'branch_status_id' => BranchStatus::create(['name' => 'Active', 'sign' => 'ACT', 'color' => 'green'])->id,
             'is_head_office' => 1
         ]);
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use App\Livewire\User\UserProfile;
 use App\Models\User;
@@ -60,14 +61,14 @@ class UserLivewireTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_be_rendered()
     {
         Livewire::test(UserProfile::class)
             ->assertStatus(200);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_loads_user_data()
     {
         Livewire::test(UserProfile::class, ['user' => $this->user])
@@ -76,7 +77,7 @@ class UserLivewireTest extends TestCase
             ->assertSet('user.email', 'test@example.com');
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_open_change_password_modal()
     {
         Livewire::test(UserProfile::class, ['user' => $this->user])
@@ -84,7 +85,7 @@ class UserLivewireTest extends TestCase
             ->assertSet('showChangePasswordModal', true);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_close_change_password_modal()
     {
         Livewire::test(UserProfile::class, ['user' => $this->user])
@@ -95,7 +96,7 @@ class UserLivewireTest extends TestCase
             ->assertSet('new_password_confirmation', null);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_validates_password_change()
     {
         Livewire::test(UserProfile::class, ['user' => $this->user])
@@ -105,7 +106,7 @@ class UserLivewireTest extends TestCase
             ->assertHasErrors(['new_password', 'new_password_confirmation']);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_change_password_successfully()
     {
         // Mock the UserController using app container
@@ -125,7 +126,7 @@ class UserLivewireTest extends TestCase
             ->assertSet('new_password_confirmation', null);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_handles_password_change_errors()
     {
         // Mock the UserController using app container
@@ -146,7 +147,7 @@ class UserLivewireTest extends TestCase
             ->assertHasErrors(['new_password']);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_display_edit_profile_form()
     {
         Livewire::test(UserProfile::class, ['user' => $this->user])
@@ -154,7 +155,7 @@ class UserLivewireTest extends TestCase
             ->assertSet('showEditProfileForm', true);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_close_edit_profile_form()
     {
         Livewire::test(UserProfile::class, ['user' => $this->user])
@@ -164,7 +165,7 @@ class UserLivewireTest extends TestCase
     }
 
 
-    /** @test */
+    #[Test]
     public function user_profile_component_can_handle_missing_user()
     {
         Livewire::test(UserProfile::class, ['user' => null])
@@ -172,7 +173,7 @@ class UserLivewireTest extends TestCase
             ->assertHasErrors(['form']);
     }
 
-    /** @test */
+    #[Test]
     public function user_profile_component_loads_user_relationships()
     {
         $component = Livewire::test(UserProfile::class, ['user' => $this->user]);

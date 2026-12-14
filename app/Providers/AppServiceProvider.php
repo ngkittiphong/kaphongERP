@@ -47,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
             require_once app_path('helpers.php');
         }
         
-        // Set locale from session - Laravel 11 compatible approach
+        // Set locale once the request has a session.
         $this->app->afterResolving('request', function ($request) {
             if ($request->hasSession()) {
                 $locale = $request->session()->get('locale', 'en');

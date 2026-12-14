@@ -4,6 +4,9 @@ use Illuminate\Support\Str;
 
 return [
 
+    // Cached translations and permission data are scalar values and arrays.
+    'serializable_classes' => false,
+
     /*
     |--------------------------------------------------------------------------
     | Default Cache Store

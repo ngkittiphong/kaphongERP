@@ -370,28 +370,13 @@
             });
         });
 
-        // Reinitialize on Livewire updates for warehouse, product, and branch data changes
-        document.addEventListener('livewire:updated', (event) => {
-            // Check if the warehouse list table exists and needs reinitialization
-            if ($('.datatable-reorder-state-saving').length > 0) {
-                console.log('Livewire:updated - checking if warehouse list table needs reinit');
-                // Check if the table is already initialized
-                if (!$.fn.DataTable.isDataTable('.datatable-reorder-state-saving')) {
-                    console.log('⚠️ Warehouse list table lost DataTable initialization, reinitializing...');
-                    setTimeout(() => {
-                        tryInitDataTable();
-                    }, 300);
+        document.addEventListener('livewire:init', () => {
+            Livewire.hook('morphed', ({ el }) => {
+                const table = el.querySelector('.datatable-reorder-state-saving');
+                if (table && !$.fn.DataTable.isDataTable(table)) {
+                    setTimeout(tryInitDataTable, 300);
                 }
-            }
-            
-            // Reinitialize if the update is related to warehouse, product, or branch data
-            if (event.detail && event.detail.component && 
-                (event.detail.component.includes('warehouse') || event.detail.component.includes('product') || event.detail.component.includes('branch'))) {
-                console.log('Livewire update detected for component:', event.detail.component);
-                setTimeout(() => {
-                    tryInitDataTable();
-                }, 500);
-            }
+            });
         });
 
         // Listen for Livewire content updates
@@ -401,19 +386,5 @@
             }, 1000);
         });
 
-        // Additional refresh handling for product and branch components
-        document.addEventListener('livewire:updated', (event) => {
-            // Check if this is a product or branch component update that might need datatable refresh
-            if (event.detail && event.detail.component && (event.detail.component.includes('product') || event.detail.component.includes('branch'))) {
-                console.log('Product/Branch component updated, checking for datatable refresh...');
-                setTimeout(() => {
-                    // Check if datatable needs reinitialization
-                    if ($('.datatable-reorder-state-saving').length > 0) {
-                        console.log('Reinitializing datatable after update...');
-                        tryInitDataTable();
-                    }
-                }, 300);
-            }
-        });
     </script>
 @endpush

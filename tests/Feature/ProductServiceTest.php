@@ -36,6 +36,16 @@ class ProductServiceTest extends TestCase
         $this->withholding = Withholding::create(['name' => 'Test Withholding', 'rate' => 3]);
     }
 
+    private function taxFields(): array
+    {
+        return [
+            'buy_vat_id' => $this->vat->id,
+            'buy_withholding_id' => $this->withholding->id,
+            'sale_vat_id' => $this->vat->id,
+            'sale_withholding_id' => $this->withholding->id,
+        ];
+    }
+
     #[\PHPUnit\Framework\Attributes\Test]
     public function it_can_get_all_products()
     {
@@ -142,6 +152,7 @@ class ProductServiceTest extends TestCase
     public function it_can_create_a_product_with_new_group()
     {
         $data = [
+            ...$this->taxFields(),
             'name' => 'Test Product',
             'sku_number' => 'SKU002',
             'serial_number' => 'SN002',
@@ -168,6 +179,7 @@ class ProductServiceTest extends TestCase
     public function it_can_create_a_product_with_sub_units()
     {
         $data = [
+            ...$this->taxFields(),
             'name' => 'Test Product with Sub Units',
             'sku_number' => 'SKU003',
             'product_type_id' => $this->productType->id,
@@ -235,6 +247,7 @@ class ProductServiceTest extends TestCase
         ]);
 
         $data = [
+            ...$this->taxFields(),
             'name' => 'Updated Product',
             'sku_number' => 'SKU004-UPDATED',
             'product_type_id' => $this->productType->id,
@@ -260,8 +273,7 @@ class ProductServiceTest extends TestCase
     #[\PHPUnit\Framework\Attributes\Test]
     public function it_can_soft_delete_a_product()
     {
-        // Create inactive status
-        $inactiveStatus = ProductStatus::create(['name' => 'Inactive']);
+        $deleteStatus = ProductStatus::create(['name' => 'Delete']);
         
         // Create a product
         $product = Product::create([
@@ -279,10 +291,10 @@ class ProductServiceTest extends TestCase
         $result = $this->productService->softDeleteProduct($product);
 
         $this->assertTrue($result['success']);
-        $this->assertEquals('Product status changed to inactive successfully.', $result['message']);
+        $this->assertEquals('Product deleted successfully.', $result['message']);
         
         $product->refresh();
-        $this->assertEquals($inactiveStatus->id, $product->product_status_id);
+        $this->assertEquals($deleteStatus->id, $product->product_status_id);
     }
 
     #[\PHPUnit\Framework\Attributes\Test]

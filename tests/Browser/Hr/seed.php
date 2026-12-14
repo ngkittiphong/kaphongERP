@@ -5,8 +5,14 @@ use App\Models\Company;
 use App\Models\Hr\Device;
 use App\Models\Hr\DeviceEmployee;
 use App\Models\Hr\Employee;
+use App\Models\Product;
+use App\Models\ProductGroup;
+use App\Models\ProductStatus;
+use App\Models\ProductType;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Models\Warehouse;
+use App\Models\WarehouseStatus;
 use App\Services\Hr\AttendanceIngestor;
 use Carbon\CarbonImmutable;
 use Database\Seeders\HrPermissionSeeder;
@@ -54,7 +60,13 @@ $rootRole = Role::findOrCreate('super_admin', 'web');
 $dashboardPermission = Permission::findOrCreate('menu.dashboard', 'web');
 $userManagementPermission = Permission::findOrCreate('menu.user_management', 'web');
 $rootRole->givePermissionTo($dashboardPermission);
-$admin->givePermissionTo($userManagementPermission);
+$admin->givePermissionTo(
+    $userManagementPermission,
+    Permission::findOrCreate('menu.branch', 'web'),
+    Permission::findOrCreate('menu.products', 'web'),
+    Permission::findOrCreate('menu.warehouse', 'web'),
+    Permission::findOrCreate('menu.user_permissions', 'web'),
+);
 $admin->assignRole($rootRole);
 UserProfile::query()->create([
     'user_id' => $admin->id,
@@ -71,6 +83,20 @@ $branch = Branch::withoutEvents(fn () => Branch::query()->create([
     'company_id' => $company->id, 'branch_code' => 'TEST-BROWSER',
     'name_en' => 'Browser Branch', 'name_th' => 'สาขาทดสอบ', 'branch_status_id' => 1,
 ]));
+
+Warehouse::query()->create([
+    'branch_id' => $branch->id, 'user_create_id' => $admin->id,
+    'main_warehouse' => true, 'name' => 'Browser Warehouse', 'date_create' => now(),
+    'warehouse_status_id' => WarehouseStatus::create(['name' => 'Active', 'sign' => '+', 'color' => 'green'])->id,
+    'avr_remain_price' => 0,
+]);
+Product::query()->create([
+    'product_type_id' => ProductType::create(['name' => 'Test Type'])->id,
+    'product_group_id' => ProductGroup::create(['name' => 'Test Group'])->id,
+    'product_status_id' => ProductStatus::create(['name' => 'Active'])->id,
+    'sku_number' => 'TEST-PRODUCT', 'name' => 'Browser Product', 'unit_name' => 'pcs',
+    'buy_price' => 100, 'sale_price' => 150, 'date_create' => now(),
+]);
 
 $viewer = User::query()->create([
     'username' => 'hr-browser-viewer',

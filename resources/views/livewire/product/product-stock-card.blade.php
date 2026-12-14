@@ -1,11 +1,11 @@
-<div class="tab-pane" id="tab-stock-card">
+<div>
     {{-- Stock Card --}}
     <div class="panel panel-flat">
         <div class="panel-heading">
             <h4 class="panel-title">
                 {{ __t('product.stock_card_detail_statement', 'Stock Card Detail Statement') }}
                 @if($product)
-                    <span data-product-name="{{ $product->name_en }}" style="display: none;"></span>
+                    <span data-product-name="{{ $product->name }}" style="display: none;"></span>
                 @endif
             </h4>
         </div>

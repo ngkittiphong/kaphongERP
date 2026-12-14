@@ -147,7 +147,8 @@ class WarehouseAddCheckStockForm extends Component
             $this->resetForm();
 
         } catch (\Exception $e) {
-            $this->dispatch('showErrorMessage', 'Error creating check stock report: ' . $e->getMessage());
+            report($e);
+            $this->dispatch('showErrorMessage', __t('warehouse.check_stock_create_failed', 'Could not create the check stock report.'));
         }
     }
 

@@ -18,16 +18,16 @@ use App\Livewire\Hr\OrganizationDirectory;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('hr')->name('hr.')->middleware(['auth', ForcePasswordChange::class, SetLocale::class])->group(function () {
-    Route::get('/', [AttendanceDashboard::class, '__invoke'])->middleware('can:hr.attendance.view')->name('dashboard');
-    Route::get('/organization', [OrganizationDirectory::class, '__invoke'])
+    Route::livewire('/', AttendanceDashboard::class)->middleware('can:hr.attendance.view')->name('dashboard');
+    Route::livewire('/organization', OrganizationDirectory::class)
         ->middleware('can:hr.organization.view')->name('organization');
-    Route::get('/employees', [EmployeeDirectory::class, '__invoke'])->middleware('can:hr.employees.view')->name('employees');
-    Route::get('/employees/{employee}', [EmployeeDetail::class, '__invoke'])->whereNumber('employee')
+    Route::livewire('/employees', EmployeeDirectory::class)->middleware('can:hr.employees.view')->name('employees');
+    Route::livewire('/employees/{employee}', EmployeeDetail::class)->whereNumber('employee')
         ->middleware('can:hr.employees.view')->name('employees.show');
     Route::get('/employees/{employee}/photo', [EmployeePhotoController::class, '__invoke'])->whereNumber('employee')
         ->middleware('can:hr.employees.view')->name('employees.photo');
-    Route::get('/attendance', [AttendanceRegister::class, '__invoke'])->middleware('can:hr.attendance.view')->name('attendance.index');
-    Route::get('/reports', [AttendanceReports::class, '__invoke'])->middleware('can:hr.reports.view')->name('reports.index');
+    Route::livewire('/attendance', AttendanceRegister::class)->middleware('can:hr.attendance.view')->name('attendance.index');
+    Route::livewire('/reports', AttendanceReports::class)->middleware('can:hr.reports.view')->name('reports.index');
     Route::get('/reports/export', [AttendanceReportController::class, 'export'])
         ->middleware(['can:hr.reports.view', 'can:hr.reports.export'])->name('reports.export');
     Route::get('/reports/print', [AttendanceReportController::class, 'print'])

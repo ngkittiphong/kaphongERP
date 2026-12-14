@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use App\Models\User;
 use App\Models\UserProfile;
@@ -32,7 +33,7 @@ class UserModelTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_create_a_user()
     {
         $userData = [
@@ -56,7 +57,7 @@ class UserModelTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_fillable_fields()
     {
         $user = new User();
@@ -76,7 +77,7 @@ class UserModelTest extends TestCase
         $this->assertEquals($expectedFillable, $user->getFillable());
     }
 
-    /** @test */
+    #[Test]
     public function it_hides_sensitive_fields()
     {
         $user = User::create([
@@ -93,7 +94,7 @@ class UserModelTest extends TestCase
         $this->assertArrayNotHasKey('remember_token', $userArray);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_user_status()
     {
         $user = User::create([
@@ -109,7 +110,7 @@ class UserModelTest extends TestCase
         $this->assertEquals('Active', $user->status->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_user_type()
     {
         $user = User::create([
@@ -125,7 +126,7 @@ class UserModelTest extends TestCase
         $this->assertEquals('Admin', $user->type->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_one_profile()
     {
         $user = User::create([
@@ -149,7 +150,7 @@ class UserModelTest extends TestCase
         $this->assertEquals('ทดสอบ', $user->profile->fullname_th);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_be_soft_deleted()
     {
         $user = User::create([
@@ -167,7 +168,7 @@ class UserModelTest extends TestCase
         $this->assertNotNull(User::withTrashed()->find($user->id));
     }
 
-    /** @test */
+    #[Test]
     public function it_can_restore_soft_deleted_user()
     {
         $user = User::create([
@@ -188,7 +189,7 @@ class UserModelTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_update_request_change_pass_flag()
     {
         $user = User::create([
@@ -209,7 +210,7 @@ class UserModelTest extends TestCase
         $this->assertFalse((bool) $user->fresh()->request_change_pass);
     }
 
-    /** @test */
+    #[Test]
     public function it_casts_timestamps_to_datetime()
     {
         $user = User::create([
@@ -224,7 +225,7 @@ class UserModelTest extends TestCase
         $this->assertInstanceOf(\Carbon\Carbon::class, $user->updated_at);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_verify_password()
     {
         $password = 'password123';
@@ -242,7 +243,7 @@ class UserModelTest extends TestCase
         $this->assertFalse(Hash::check('wrongpassword', $user->password));
     }
 
-    /** @test */
+    #[Test]
     public function it_can_scope_active_users()
     {
         // Create active user

@@ -229,65 +229,26 @@
     </div>
 </div>
 
-@push('scripts')
+@script
 <script>
-    // Initialize Select2 for dropdowns
-    $(document).ready(function() {
-        $('.select2').select2({
-            width: '100%'
-        });
+    if (window.jQuery?.fn.select2) {
+        const fields = () => window.jQuery($wire.$el).find('select.select2, select.select2-product');
+        const initialize = () => {
+            fields().each(function () {
+                const field = window.jQuery(this);
+                const options = { width: '100%' };
+                if (field.hasClass('select2-product')) {
+                    options.placeholder = @js(__t('product.search_for_product', 'Search for a product...'));
+                }
+                field.select2(options).on('change.stockCheck', function () {
+                    $wire.$set(this.getAttribute('wire:model'), field.val(), false);
+                });
+            });
+        };
 
-        $('.select2-product').select2({
-            width: '100%',
-            placeholder: '{{ __t('product.search_for_product', 'Search for a product...') }}'
-        });
-
-        // Handle Select2 change events
-        $('.select2').on('change', function (e) {
-            var fieldName = $(this).attr('id');
-            var value = $(this).val();
-            
-            if (fieldName === 'warehouse_id') {
-                @this.set('warehouse_id', value);
-            } else if (fieldName === 'user_create_id') {
-                @this.set('user_create_id', value);
-            }
-        });
-
-        // Handle product selection change
-        $('.select2-product').on('change', function (e) {
-            var value = $(this).val();
-            @this.set('newProductId', value);
-        });
-    });
-
-    // Re-initialize Select2 after Livewire updates
-    document.addEventListener('livewire:load', function () {
-        $('.select2').select2({
-            width: '100%'
-        });
-
-        $('.select2-product').select2({
-            width: '100%',
-            placeholder: '{{ __t('product.search_for_product', 'Search for a product...') }}'
-        });
-    });
-
-    // Listen for form events
-    window.addEventListener('showAddNewCheckStockForm', event => {
-        console.log('Show add check stock form');
-        Livewire.dispatch('showAddForm', {}, 'warehouse.warehouse-check-stock-detail');
-    });
-
-    // Listen for success message
-    window.addEventListener('showSuccessMessage', event => {
-        // You can replace this with a toast notification library
-        alert(event.detail);
-    });
-
-    // Listen for error message
-    window.addEventListener('showErrorMessage', event => {
-        alert(event.detail);
-    });
+        initialize();
+        $wire.$hook('morph', () => fields().off('.stockCheck').select2('destroy'));
+        $wire.$hook('morphed', initialize);
+    }
 </script>
-@endpush
+@endscript

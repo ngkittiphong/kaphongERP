@@ -195,11 +195,7 @@
             $('.checkstock-row[data-checkstock-id="' + checkstockId + '"]').addClass('selected');
         });
 
-        // Listen for show add checkstock form event
-        window.addEventListener('showAddNewCheckStockForm', event => {
-            console.log('Show add checkstock form');
-            Livewire.dispatch('showAddForm', {}, 'warehouse.warehouse-checkstock-detail');
-        });
+        window.addEventListener('showErrorMessage', event => alert(event.detail));
 
         // Listen for success message
         window.addEventListener('showSuccessMessage', event => {

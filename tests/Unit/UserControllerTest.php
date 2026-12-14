@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use App\Http\Controllers\UserController;
 use App\Models\User;
@@ -69,7 +70,7 @@ class UserControllerTest extends TestCase
      * the controller returns the proper Blade view ('user.login').
      * This is important for ensuring the login form is displayed correctly.
      */
-    /** @test */
+    #[Test]
     public function it_returns_login_view()
     {
         $response = $this->userController->LogIn();
@@ -85,7 +86,7 @@ class UserControllerTest extends TestCase
      * properly loads related data (profile, status) to avoid N+1 query problems.
      * This is crucial for performance and ensuring all user data is available.
      */
-    /** @test */
+    #[Test]
     public function it_returns_user_index_with_relationships()
     {
         $users = $this->userController->index();
@@ -109,7 +110,7 @@ class UserControllerTest extends TestCase
      * the signinProcess method successfully authenticates them and returns
      * a redirect response. This is the happy path for user authentication.
      */
-    /** @test */
+    #[Test]
     public function it_validates_signin_process_with_valid_data()
     {
         $request = Request::create('/user/signin_process', 'POST', [
@@ -130,7 +131,7 @@ class UserControllerTest extends TestCase
      * a redirect with error messages. This ensures security by preventing
      * unauthorized access attempts.
      */
-    /** @test */
+    #[Test]
     public function it_handles_signin_process_with_invalid_credentials()
     {
         $request = Request::create('/user/signin_process', 'POST', [
@@ -151,7 +152,7 @@ class UserControllerTest extends TestCase
      * Laravel's validation system properly throws a ValidationException.
      * This ensures data integrity and prevents incomplete login attempts.
      */
-    /** @test */
+    #[Test]
     public function it_validates_signin_process_with_missing_data()
     {
         $request = Request::create('/user/signin_process', 'POST', [
@@ -171,7 +172,7 @@ class UserControllerTest extends TestCase
      * and redirects them back to the login page. This ensures proper
      * session cleanup and security.
      */
-    /** @test */
+    #[Test]
     public function it_signs_out_user_successfully()
     {
         $request = Request::create('/user/signOut', 'GET');
@@ -196,7 +197,7 @@ class UserControllerTest extends TestCase
      * in the database and sets the request_change_pass flag. This is
      * crucial for password security and user account management.
      */
-    /** @test */
+    #[Test]
     public function it_changes_password_successfully()
     {
         $request = Request::create('/users/1/change-password', 'POST', [
@@ -226,7 +227,7 @@ class UserControllerTest extends TestCase
      * validates and rejects the request with a 422 status code. This
      * prevents password change errors and ensures data integrity.
      */
-    /** @test */
+    #[Test]
     public function it_validates_password_change_with_mismatched_passwords()
     {
         $request = Request::create('/users/1/change-password', 'POST', [
@@ -252,7 +253,7 @@ class UserControllerTest extends TestCase
      * and rejects the request. This ensures password security standards
      * are enforced.
      */
-    /** @test */
+    #[Test]
     public function it_validates_password_change_with_short_password()
     {
         $request = Request::create('/users/1/change-password', 'POST', [
@@ -278,7 +279,7 @@ class UserControllerTest extends TestCase
      * handles the error and returns a 500 status code. This ensures
      * robust error handling for edge cases.
      */
-    /** @test */
+    #[Test]
     public function it_handles_password_change_for_nonexistent_user()
     {
         $request = Request::create('/users/999/change-password', 'POST', [
@@ -303,15 +304,13 @@ class UserControllerTest extends TestCase
      * password change, resets the flag, and redirects appropriately. This
      * is important for security policies and user account management.
      */
-    /** @test */
+    #[Test]
     public function it_handles_forced_password_change_successfully()
     {
         // Set user to require password change
         $this->user->update(['request_change_pass' => true]);
         
-        // Mock authentication
-        Auth::shouldReceive('user')->andReturn($this->user);
-        Auth::shouldReceive('loginUsingId')->with($this->user->id)->once();
+        $this->actingAs($this->user);
 
         $request = Request::create('/user/change-password', 'POST', [
             'current_password' => 'password123',
@@ -338,14 +337,13 @@ class UserControllerTest extends TestCase
      * throws a ValidationException. This ensures security by preventing
      * unauthorized password changes.
      */
-    /** @test */
+    #[Test]
     public function it_handles_forced_password_change_with_wrong_current_password()
     {
         // Set user to require password change
         $this->user->update(['request_change_pass' => true]);
         
-        // Mock authentication
-        Auth::shouldReceive('user')->andReturn($this->user);
+        $this->actingAs($this->user);
 
         $request = Request::create('/user/change-password', 'POST', [
             'current_password' => 'wrongpassword',
@@ -365,7 +363,7 @@ class UserControllerTest extends TestCase
      * by redirecting them. This ensures security by preventing unauthorized
      * access to password change functionality.
      */
-    /** @test */
+    #[Test]
     public function it_handles_forced_password_change_for_unauthenticated_user()
     {
         // Mock unauthenticated user
@@ -391,7 +389,7 @@ class UserControllerTest extends TestCase
      * the system properly handles it by redirecting them. This ensures
      * the forced password change flow is only used when appropriate.
      */
-    /** @test */
+    #[Test]
     public function it_handles_forced_password_change_for_user_not_requiring_change()
     {
         // User doesn't require password change
@@ -420,7 +418,7 @@ class UserControllerTest extends TestCase
      * in the database and returns a success response. This is important
      * for user profile management functionality.
      */
-    /** @test */
+    #[Test]
     public function it_updates_user_nickname_successfully()
     {
         $request = Request::create('/users/update-nickname', 'POST', [
@@ -450,7 +448,7 @@ class UserControllerTest extends TestCase
      * throwing an exception. This ensures security by preventing
      * unauthorized profile modifications.
      */
-    /** @test */
+    #[Test]
     public function it_handles_nickname_update_for_unauthenticated_user()
     {
         // Mock unauthenticated user
@@ -472,7 +470,7 @@ class UserControllerTest extends TestCase
      * handles the situation by redirecting to the login page. This ensures
      * security against CSRF attacks and provides good user experience.
      */
-    /** @test */
+    #[Test]
     public function it_handles_csrf_token_mismatch_gracefully()
     {
         // Laravel skips CSRF checks in testing. Exercise the web middleware for this request.

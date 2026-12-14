@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Models\User;
@@ -60,8 +61,8 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         parent::tearDown();
     }
 
-    /** @test */
-    public function it_allows_unauthenticated_users_to_pass()
+    #[Test]
+    public function it_redirects_unauthenticated_users_to_login()
     {
         $request = Request::create('/some-route');
         $next = function ($req) {
@@ -73,11 +74,12 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
 
         $response = $this->middleware->handle($request, $next);
         
-        $this->assertInstanceOf(Response::class, $response);
-        $this->assertEquals('OK', $response->getContent());
+        $this->assertInstanceOf(\Illuminate\Http\RedirectResponse::class, $response);
+        $this->assertSame(route('login'), $response->getTargetUrl());
+        $this->assertSame('Please login to continue.', $response->getSession()->get('error'));
     }
 
-    /** @test */
+    #[Test]
     public function it_allows_authenticated_users_without_password_change_requirement()
     {
         $request = Request::create('/some-route');
@@ -95,7 +97,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertEquals('OK', $response->getContent());
     }
 
-    /** @test */
+    #[Test]
     public function it_redirects_user_requiring_password_change_to_change_password_page()
     {
         // Set user to require password change
@@ -117,7 +119,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertTrue($response->getSession()->has('warning'));
     }
 
-    /** @test */
+    #[Test]
     public function it_allows_access_to_password_change_route()
     {
         // Set user to require password change
@@ -146,7 +148,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertEquals('OK', $response->getContent());
     }
 
-    /** @test */
+    #[Test]
     public function it_allows_access_to_logout_route()
     {
         // Set user to require password change
@@ -175,7 +177,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertEquals('OK', $response->getContent());
     }
 
-    /** @test */
+    #[Test]
     public function it_allows_access_to_login_route()
     {
         // Set user to require password change
@@ -204,7 +206,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertEquals('OK', $response->getContent());
     }
 
-    /** @test */
+    #[Test]
     public function it_redirects_when_route_name_is_null()
     {
         // Set user to require password change
@@ -233,7 +235,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertEquals(route('user.change-password'), $response->getTargetUrl());
     }
 
-    /** @test */
+    #[Test]
     public function it_redirects_when_route_is_null()
     {
         // Set user to require password change
@@ -260,7 +262,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         $this->assertEquals(route('user.change-password'), $response->getTargetUrl());
     }
 
-    /** @test */
+    #[Test]
     public function it_includes_warning_message_in_redirect()
     {
         // Set user to require password change
@@ -279,10 +281,10 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         
         $this->assertInstanceOf(\Illuminate\Http\RedirectResponse::class, $response);
         $this->assertTrue($response->getSession()->has('warning'));
-        $this->assertEquals('You must change your password before continuing.', $response->getSession()->get('warning'));
+        $this->assertSame('You must change your password within 5 minutes or your session will expire.', $response->getSession()->get('warning'));
     }
 
-    /** @test */
+    #[Test]
     public function it_handles_multiple_allowed_routes_correctly()
     {
         // Set user to require password change
@@ -315,7 +317,7 @@ class ForcePasswordChangeMiddlewareTest extends TestCase
         }
     }
 
-    /** @test */
+    #[Test]
     public function it_blocks_access_to_protected_routes_when_password_change_required()
     {
         // Set user to require password change

@@ -8,7 +8,7 @@ class WarehouseAddNewTransfer extends Component
 {
     public function addNewTransfer()
     {
-        $this->dispatch('showAddNewTransferForm');
+        $this->dispatch('showAddForm')->to(WarehouseTransferDetail::class);
     }
 
     public function render()

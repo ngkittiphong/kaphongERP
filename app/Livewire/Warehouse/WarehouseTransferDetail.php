@@ -664,7 +664,7 @@ class WarehouseTransferDetail extends Component
         $this->transferSlipId = null;
         
         // Dispatch the preselection data to the add form component
-        $this->dispatch('showAddFormWithPreselection', $data);
+        $this->dispatch('showAddFormWithPreselection', data: $data)->to(WarehouseAddTransferForm::class);
     }
 
     public function hideAddForm()

@@ -24,13 +24,13 @@ page.on('response', (response) => {
 });
 page.on('pageerror', (error) => {
     const path = new URL(page.url()).pathname;
-    if (path.startsWith('/hr') || path === '/menu/menu_user') {
+    if (path.startsWith('/hr') || path.startsWith('/menu/')) {
         browserErrors.push({ kind: 'pageerror', path, message: error.message, stack: error.stack });
     }
 });
 page.on('console', (message) => {
     const path = new URL(page.url()).pathname;
-    if (message.type() === 'error' && (path.startsWith('/hr') || path === '/menu/menu_user')) {
+    if (message.type() === 'error' && (path.startsWith('/hr') || path.startsWith('/menu/'))) {
         browserErrors.push({ kind: 'console', path, message: message.text(), location: message.location() });
     }
 });
@@ -132,6 +132,48 @@ async function checkHrPages(tab, viewport, useSidebar) {
     assert.deepEqual(failures, [], 'Every HR page must show a heading and its own content.');
 }
 
+async function checkErpComponents(tab) {
+    async function openMenu(name) {
+        const response = await tab.goto(new URL('/menu/menu_' + name, baseUrl).href);
+        assert.equal(response.status(), 200, name);
+    }
+    async function openDetails(menu, text, pane) {
+        await openMenu(menu);
+        await tab.locator('.lease-order-row').filter({ hasText: text }).click({ timeout: 8000 });
+        await tab.locator('a[href="#tab-' + pane + '"]').click({ timeout: 8000 });
+        await tab.locator('#tab-' + pane + '.active').first().waitFor({ state: 'attached', timeout: 8000 });
+        console.log('Verified ' + menu + ' detail tab.');
+    }
+
+    await openDetails('branch', 'TEST-BROWSER', 'warehouse');
+    await tab.locator('#tab-warehouse').getByText('Browser Warehouse', { exact: true }).first().waitFor({ timeout: 8000 });
+    await openDetails('product', 'Browser Product', 'stock-card');
+    const filter = tab.locator('#tab-stock-card select').first();
+    const branch = await filter.locator('option[value^="branch_"]').first().getAttribute('value', { timeout: 8000 });
+    const endpoint = await tab.locator('script[data-update-uri]').first().getAttribute('data-update-uri');
+    const [update] = await Promise.all([
+        tab.waitForResponse(r => r.url() === new URL(endpoint, baseUrl).href && r.request().method() === 'POST', { timeout: 8000 }),
+        filter.selectOption(branch, { timeout: 8000 }),
+    ]);
+    assert.equal(update.status(), 200);
+    await openDetails('warehouse', 'Browser Warehouse', 'inventory');
+    await openMenu('permissions');
+    await tab.locator('#role-name').waitFor({ timeout: 8000 });
+    await openMenu('warehouse_checkstock');
+    await tab.getByText('New Check Stock', { exact: true }).first().click({ timeout: 8000 });
+    await tab.locator('#warehouse_id').waitFor({ state: 'attached', timeout: 8000 });
+    await tab.locator('#newProductId + .select2 .select2-selection').click({ timeout: 8000 });
+    await tab.locator('.select2-results__option').filter({ hasText: 'TEST-PRODUCT - Browser Product' }).click({ timeout: 8000 });
+    await tab.locator('#newProductQuantity').fill('3');
+    await tab.locator('button[wire\\:click="addProduct"]').click({ timeout: 8000 });
+    await tab.getByRole('row').filter({ hasText: 'Browser Product' }).waitFor({ timeout: 8000 });
+    await openMenu('warehouse_transfer');
+    await tab.getByText('New Transfer', { exact: true }).first().click({ timeout: 8000 });
+    await tab.getByText('Add New Product Transfer', { exact: true }).waitFor({ timeout: 8000 });
+    assert.deepEqual(browserErrors, []);
+    console.log('Verified stock-card filtering, permissions page, stock check and transfer forms.');
+}
+
 try {
     const anonymousReport = await page.request.get(new URL('/hr/reports', baseUrl).href, { maxRedirects: 0 });
     assert.equal(anonymousReport.status(), 302);
@@ -139,6 +181,7 @@ try {
 
     await signIn(page, 'hr-browser-admin');
     await page.setViewportSize({ width: 1440, height: 900 });
+    await checkErpComponents(page);
     const userManagementResponse = await page.goto(new URL('/menu/menu_user', baseUrl).href);
     assert.equal(userManagementResponse.status(), 200);
     await page.locator('.page-people table').waitFor({ state: 'visible' });
@@ -181,8 +224,13 @@ try {
         await page.screenshot({ path: join(process.env.HR_BROWSER_ARTIFACTS, 'employees-desktop.png'), fullPage: true });
     }
 
+    // Read the endpoint generated for this installation, including the Livewire 4 prefix.
+    const updateUrl = new URL(await page.locator('script[data-update-uri]').getAttribute('data-update-uri'), baseUrl);
+    assert.equal(updateUrl.origin, baseUrl.origin);
+    const isLivewireUpdate = (response) => response.request().method() === 'POST' &&
+        response.url() === updateUrl.href;
     let delayNextEmployeeUpdate = false;
-    await page.route('**/livewire/update', async (route) => {
+    await page.route(updateUrl.href, async (route) => {
         if (delayNextEmployeeUpdate) {
             delayNextEmployeeUpdate = false;
             await new Promise((resolve) => setTimeout(resolve, 500));
@@ -430,8 +478,7 @@ try {
     const dayId = Number((await correctedDay.getAttribute('wire:key')).replace('attendance-day-', ''));
     const wireId = await viewer.getByRole('main').locator('[wire\\:id]').first().getAttribute('wire:id');
     const [deniedCorrection] = await Promise.all([
-        viewer.waitForResponse((response) => response.request().method() === 'POST' &&
-            new URL(response.url()).pathname === '/livewire/update'),
+        viewer.waitForResponse(isLivewireUpdate),
         viewer.evaluate(({ wireId, dayId }) => { void window.Livewire.find(wireId).$call('edit', dayId); }, { wireId, dayId }),
     ]);
     assert.equal(deniedCorrection.status(), 403);
@@ -449,14 +496,12 @@ try {
     assert.equal(await employeeViewer.getByRole('link', { name: 'Open attendance devices', exact: true }).count(), 0);
     const employeeWireId = await employeeViewer.locator('.employee-directory').getAttribute('wire:id');
     const [deniedEmployeeDevice] = await Promise.all([
-        employeeViewer.waitForResponse((response) => response.request().method() === 'POST' &&
-            new URL(response.url()).pathname === '/livewire/update'),
+        employeeViewer.waitForResponse(isLivewireUpdate),
         employeeViewer.evaluate((wireId) => { void window.Livewire.find(wireId).$call('selectTab', 'devices'); }, employeeWireId),
     ]);
     assert.equal(deniedEmployeeDevice.status(), 403);
     const [deniedEmployeeAttendance] = await Promise.all([
-        employeeViewer.waitForResponse((response) => response.request().method() === 'POST' &&
-            new URL(response.url()).pathname === '/livewire/update'),
+        employeeViewer.waitForResponse(isLivewireUpdate),
         employeeViewer.evaluate((wireId) => { void window.Livewire.find(wireId).$call('selectTab', 'attendance'); }, employeeWireId),
     ]);
     assert.equal(deniedEmployeeAttendance.status(), 403);

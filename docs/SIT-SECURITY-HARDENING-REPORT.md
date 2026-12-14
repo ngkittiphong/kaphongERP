@@ -2,6 +2,8 @@
 
 15 December 2026 · `feature/hr-attendance` · base `22dc5ad10fcc517a7c78caedb7838911f435ede3`
 
+> Historical results for `60e44de`. The [Laravel 13 and Livewire 4 migration](LARAVEL-13-LIVEWIRE-4-MIGRATION.md) supersedes the dependency findings, test counts and release recommendation below.
+
 ## Executive summary
 
 **BLOCKED — hold controlled SIT deployment.** The critical Livewire issue is fixed. Application logs no longer include the identified credential payloads, the frontend builds from the lockfile, and the focused HR and security suites pass. Composer still reports 35 advisories in Laravel 11, including three high severity findings. The [Laravel support table](https://laravel.com/docs/11.x/releases#support-policy) lists 12 March 2026 as the end of security fixes for 11.x. Plan a separately approved supported-major upgrade, resolve or explicitly assess the remaining advisories, triage the baseline test failures and validate the Ubuntu image before release.

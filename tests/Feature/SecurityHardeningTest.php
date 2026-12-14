@@ -146,6 +146,20 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame('Tester', $this->user->profile->nickname);
     }
 
+    public function test_forced_change_form_works_immediately_after_login(): void
+    {
+        $this->user->update(['request_change_pass' => true]);
+        $this->post('/user/signin_process', ['username' => $this->user->username, 'password' => $this->marker])
+            ->assertRedirect('/')->assertSessionHas('force_password_change', true);
+        $this->post('/user/change-password', [
+            'new_password' => 'new'.$this->marker,
+            'new_password_confirmation' => 'new'.$this->marker,
+        ])->assertRedirect('/')->assertSessionMissing('force_password_change');
+        $this->assertAuthenticatedAs($this->user);
+        $this->assertTrue(Hash::check('new'.$this->marker, $this->user->fresh()->password));
+        $this->assertLogsAreSafe();
+    }
+
     public function test_expired_forced_change_session_cannot_submit_a_new_password(): void
     {
         $this->user->update(['request_change_pass' => true]);

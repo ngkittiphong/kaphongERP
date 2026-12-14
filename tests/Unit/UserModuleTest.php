@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use App\Models\User;
 use App\Models\UserProfile;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 /**
  * Comprehensive Test Suite for User Module
@@ -24,7 +26,7 @@ use Livewire\Livewire;
  * - ForcePasswordChange Middleware (route protection, redirects)
  * - User Livewire Components (UI interactions, form validation)
  */
-class UserModuleTestSuite extends TestCase
+class UserModuleTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -59,6 +61,9 @@ class UserModuleTestSuite extends TestCase
             'request_change_pass' => false,
         ]);
 
+        $this->user->givePermissionTo(Permission::findOrCreate('menu.user_management', 'web'));
+        $this->actingAs($this->user);
+
         $this->userProfile = UserProfile::create([
             'user_id' => $this->user->id,
             'fullname_th' => 'ทดสอบ',
@@ -68,7 +73,7 @@ class UserModuleTestSuite extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function user_module_integration_test()
     {
         // Test complete user workflow
@@ -103,7 +108,8 @@ class UserModuleTestSuite extends TestCase
 
         // 5. Password change updates request_change_pass flag
         $updatedUser = User::find($this->user->id);
-        $this->assertTrue($updatedUser->request_change_pass);
+        $this->assertSame(1, (int) $updatedUser->request_change_pass);
+        $this->assertTrue(Hash::check('newpassword123', $updatedUser->password));
 
         // 6. Middleware redirects user requiring password change
         $middleware = new ForcePasswordChange();
@@ -118,8 +124,7 @@ class UserModuleTestSuite extends TestCase
             return new \Illuminate\Http\Response('OK');
         };
 
-        Auth::shouldReceive('check')->andReturn(true);
-        Auth::shouldReceive('user')->andReturn($updatedUser);
+        $this->actingAs($updatedUser);
 
         $response = $middleware->handle($request, $next);
         $this->assertInstanceOf(\Illuminate\Http\RedirectResponse::class, $response);
@@ -130,12 +135,9 @@ class UserModuleTestSuite extends TestCase
             ->call('openChangePasswordModal')
             ->assertSet('showChangePasswordModal', true);
 
-        // 8. Force password change component works
-        // Note: ForcePasswordChange Livewire component has been removed
-        // The functionality is now handled by the traditional Blade template
     }
 
-    /** @test */
+    #[Test]
     public function user_module_security_test()
     {
         // Test security aspects
@@ -162,19 +164,18 @@ class UserModuleTestSuite extends TestCase
         ]);
     }
 
-    /** @test */
-    public function user_module_validation_test()
+    #[Test]
+    public function user_creation_requires_all_mandatory_fields()
     {
-        // Test validation rules
-        
-        // 1. User creation validation
         $this->expectException(\Illuminate\Database\QueryException::class);
         User::create([
-            'email' => 'test@example.com',
-            // Missing required fields
+            'email' => 'incomplete@example.test',
         ]);
+    }
 
-        // 2. Password change validation
+    #[Test]
+    public function user_module_validation_test()
+    {
         $controller = new UserController();
         $request = new \Illuminate\Http\Request([
             'new_password' => 'short',
@@ -184,7 +185,6 @@ class UserModuleTestSuite extends TestCase
         $response = $controller->changePassword($request, $this->user->id);
         $this->assertEquals(422, $response->getStatusCode());
 
-        // 3. Livewire component validation
         Livewire::test(UserProfileComponent::class, ['user' => $this->user])
             ->set('new_password', 'short')
             ->set('new_password_confirmation', 'different')
@@ -192,7 +192,7 @@ class UserModuleTestSuite extends TestCase
             ->assertHasErrors(['new_password', 'new_password_confirmation']);
     }
 
-    /** @test */
+    #[Test]
     public function user_module_performance_test()
     {
         // Test performance aspects
@@ -223,9 +223,6 @@ class UserModuleTestSuite extends TestCase
             return new \Illuminate\Http\Response('OK');
         };
 
-        Auth::shouldReceive('check')->andReturn(true);
-        Auth::shouldReceive('user')->andReturn($this->user);
-
         $startTime = microtime(true);
         $response = $middleware->handle($request, $next);
         $endTime = microtime(true);
@@ -235,7 +232,7 @@ class UserModuleTestSuite extends TestCase
         $this->assertInstanceOf(\Illuminate\Http\Response::class, $response);
     }
 
-    /** @test */
+    #[Test]
     public function user_module_error_handling_test()
     {
         // Test error handling
@@ -266,10 +263,10 @@ class UserModuleTestSuite extends TestCase
             return new \Illuminate\Http\Response('OK');
         };
 
-        Auth::shouldReceive('check')->andReturn(true);
-        Auth::shouldReceive('user')->andReturn($this->user);
+        $this->user->request_change_pass = true;
 
         $response = $middleware->handle($request, $next);
         $this->assertInstanceOf(\Illuminate\Http\RedirectResponse::class, $response);
+        $this->assertSame(route('user.change-password'), $response->getTargetUrl());
     }
 }

@@ -588,8 +588,8 @@
     });
 
     // Re-initialize after Livewire updates
-    Livewire.hook('message.processed', () => {
-        console.log('Typeahead: message.processed event received');
+    Livewire.hook('morphed', ({ component }) => {
+        if (component.name !== 'warehouse.warehouse-add-transfer-form') return;
         setTimeout(() => {
             // Only try to init if we have data stored
             if (productDataset.length > 0) {

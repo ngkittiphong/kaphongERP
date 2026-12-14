@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use App\Models\Product;
 use App\Models\ProductType;
@@ -16,6 +17,7 @@ use App\Models\CheckStockReport;
 use App\Models\WarehouseProduct;
 use App\Models\Warehouse;
 use App\Models\Branch;
+use App\Models\BranchStatus;
 use App\Models\Company;
 use App\Models\MoveType;
 use App\Models\WarehouseStatus;
@@ -104,7 +106,7 @@ class ProductModelTest extends TestCase
             'branch_code' => 'BR001',
             'name_th' => 'สาขาหลัก',
             'name_en' => 'Main Branch',
-            'is_active' => true,
+            'branch_status_id' => BranchStatus::create(['name' => 'Active', 'sign' => 'ACT', 'color' => 'green'])->id,
             'is_head_office' => true,
         ]);
         
@@ -138,7 +140,7 @@ class ProductModelTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_create_a_product()
     {
         $productData = [
@@ -181,11 +183,12 @@ class ProductModelTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_fillable_fields()
     {
         $product = new Product();
         $expectedFillable = [
+            'product_no',
             'product_type_id',
             'product_group_id',
             'product_status_id',
@@ -210,7 +213,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals($expectedFillable, $product->getFillable());
     }
 
-    /** @test */
+    #[Test]
     public function it_casts_attributes_correctly()
     {
         $product = Product::create([
@@ -238,14 +241,14 @@ class ProductModelTest extends TestCase
         $this->assertEquals(100, $product->maximum_quantity);
     }
 
-    /** @test */
+    #[Test]
     public function it_disables_timestamps()
     {
         $product = new Product();
         $this->assertFalse($product->timestamps);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_product_type()
     {
         $product = Product::create([
@@ -261,7 +264,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Electronics', $product->type->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_product_group()
     {
         $product = Product::create([
@@ -277,7 +280,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Computers', $product->group->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_product_status()
     {
         $product = Product::create([
@@ -293,7 +296,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Active', $product->status->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_buy_vat()
     {
         $product = Product::create([
@@ -311,7 +314,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(7.0, $product->buyVat->price_percent);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_sale_vat()
     {
         $product = Product::create([
@@ -329,7 +332,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(7.0, $product->saleVat->price_percent);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_buy_withholding()
     {
         $product = Product::create([
@@ -347,7 +350,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(3.0, $product->buyWithholding->price_percent);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_sale_withholding()
     {
         $product = Product::create([
@@ -365,7 +368,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(3.0, $product->saleWithholding->price_percent);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_many_sub_units()
     {
         $product = Product::create([
@@ -397,7 +400,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Case', $product->subUnits->last()->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_many_inventories()
     {
         $product = Product::create([
@@ -435,7 +438,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(-5, $product->inventories->last()->quantity_move);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_many_check_stock_details()
     {
         $product = Product::create([
@@ -469,7 +472,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(50, $product->checkStockDetails->last()->product_scan_num);
     }
 
-    /** @test */
+    #[Test]
     public function it_has_many_warehouse_products()
     {
         $product = Product::create([
@@ -524,7 +527,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(50, $product->warehouseProducts->last()->balance);
     }
 
-    /** @test */
+    #[Test]
     public function it_belongs_to_many_warehouses()
     {
         $product = Product::create([
@@ -581,7 +584,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(25.0, $product->warehouses->first()->pivot->avr_remain_price);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_update_product()
     {
         $product = Product::create([
@@ -612,7 +615,7 @@ class ProductModelTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_delete_product()
     {
         $product = Product::create([
@@ -630,7 +633,7 @@ class ProductModelTest extends TestCase
         $this->assertNull(Product::find($productId));
     }
 
-    /** @test */
+    #[Test]
     public function it_can_find_product_by_sku()
     {
         Product::create([
@@ -656,7 +659,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Test Product 1', $product->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_scope_products_by_type()
     {
         // Create another product type
@@ -690,7 +693,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Electronics Product', $electronicsProducts->first()->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_scope_products_by_status()
     {
         // Create another product status
@@ -724,7 +727,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals('Active Product', $activeProducts->first()->name);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_calculate_price_with_vat()
     {
         $product = Product::create([
@@ -748,7 +751,7 @@ class ProductModelTest extends TestCase
         $this->assertEquals(160.5, $salePriceWithVat);
     }
 
-    /** @test */
+    #[Test]
     public function it_can_validate_minimum_maximum_quantities()
     {
         $product = Product::create([

@@ -593,37 +593,13 @@
                 scheduleWarehouseInit('DOMContentLoaded', 500);
             });
 
-            document.addEventListener('livewire:load', function() {
-
-                if (typeof Livewire !== 'undefined' && Livewire.hook) {
-                    Livewire.hook('message.sent', function() {
-                        destroyWarehouseDataTable();
-                    });
-
-                    Livewire.hook('message.processed', function(message, component) {
-                        try {
-                            var componentName = component?.fingerprint?.name || 'unknown';
-                            var hasTableInComponent = false;
-
-                            if (component && component.el && typeof component.el.querySelector === 'function') {
-                                hasTableInComponent = !!component.el.querySelector('.datatable-warehouse-list');
-                            }
-
-                            var hasTableInDocument = !!document.querySelector('.datatable-warehouse-list');
-
-                            if (hasTableInComponent || hasTableInDocument) {
-                                scheduleWarehouseInit('Livewire message.processed (' + componentName + ')', 350);
-                            }
-                        } catch (hookError) {
-                            console.error('Error in Livewire message.processed hook for warehouse init:', hookError);
-                        }
-                    });
-                } else {
-                    console.warn('Livewire.hook not available; falling back to livewire:updated event for warehouse init.');
-                    document.addEventListener('livewire:updated', function() {
-                        scheduleWarehouseInit('fallback livewire:updated', 350);
-                    });
-                }
+            document.addEventListener('livewire:init', () => {
+                Livewire.hook('morph', ({ el }) => {
+                    if (el.querySelector('.datatable-warehouse-list')) destroyWarehouseDataTable();
+                });
+                Livewire.hook('morphed', ({ el }) => {
+                    if (el.querySelector('.datatable-warehouse-list')) scheduleWarehouseInit('Livewire morph', 350);
+                });
             });
 
             // Listen for tab activation to initialize DataTable when warehouse tab is shown

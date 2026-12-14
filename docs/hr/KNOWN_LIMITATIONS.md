@@ -6,4 +6,4 @@
 - The physical terminal returned HTTP 400 for its listener self-test and successful push persistence remains unverified. Managed setup uses notification slot 1 and requires a secondary destination to be inactive. Both terminal destinations were cleared after testing. The firmware retained EHome on unused slot 2.
 - Attendance is reported as recorded, incomplete or unrecorded. Employee schedules are outside this release.
 - Unknown employee events become attributable when an authorized HR operator links the terminal identity to the correct ERP employee.
-- Laravel 11 security support ended 2026-03-12. The project uses 11.40.0. Review the separate dependency upgrade recommendation before deploying. [Laravel support policy](https://laravel.com/php/docs/12.x/releases)
+- Validate the [Laravel 13 and Livewire 4 release](../LARAVEL-13-LIVEWIRE-4-MIGRATION.md) on the Ubuntu image with MySQL and the SIT reverse proxy. Local automated and browser checks used SQLite.

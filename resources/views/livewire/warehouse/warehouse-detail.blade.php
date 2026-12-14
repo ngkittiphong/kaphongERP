@@ -346,16 +346,9 @@
                 console.log('  - tbody:', $table.find('tbody').length);
                 console.log('  - rows:', $table.find('tbody tr').length);
 
-                // Destroy existing DataTable if present
-                if ($.fn.DataTable.isDataTable($table)) {
-                    console.log('🔄 Destroying existing inventory DataTable');
-                    try {
-                        $table.DataTable().destroy();
-                        console.log('✅ Inventory DataTable destroyed successfully');
-                    } catch (error) {
-                        console.error('❌ Error destroying inventory DataTable:', error);
-                    }
-                }
+                // The translated empty-state row spans all columns and is not a data row.
+                if ($table.find('tbody td[colspan]').length) return null;
+                if ($.fn.DataTable.isDataTable($table)) return $table.DataTable();
 
                 console.log('🚀 Initializing Inventory DataTable...');
                 try {
@@ -404,16 +397,9 @@
                     return null;
                 }
 
-                // Destroy existing DataTable if present
-                if ($.fn.DataTable.isDataTable($table)) {
-                    console.log('🔄 Destroying existing movements DataTable');
-                    try {
-                        $table.DataTable().destroy();
-                        console.log('✅ Movements DataTable destroyed successfully');
-                    } catch (error) {
-                        console.error('❌ Error destroying movements DataTable:', error);
-                    }
-                }
+                // The translated empty-state row spans all columns and is not a data row.
+                if ($table.find('tbody td[colspan]').length) return null;
+                if ($.fn.DataTable.isDataTable($table)) return $table.DataTable();
 
                 console.log('🚀 Initializing Movements DataTable...');
                 try {
@@ -528,6 +514,21 @@
             console.log('  - #inventoryTable exists:', $('#inventoryTable').length > 0 ? '✅ Found' : '❌ Not found');
 
             // Initialize after Livewire is fully loaded
+            document.addEventListener('livewire:init', () => {
+                Livewire.hook('morph', ({ el, component }) => {
+                    if (component.name !== 'warehouse.warehouse-detail') return;
+                    $(el).find('#inventoryTable, #movementsTable').each(function () {
+                        if ($.fn.DataTable.isDataTable(this)) $(this).DataTable().destroy();
+                    });
+                });
+                Livewire.hook('morphed', ({ el, component }) => {
+                    if (component.name !== 'warehouse.warehouse-detail') return;
+                    $(el).find('[data-toggle="tooltip"]').tooltip();
+                    if (el.querySelector('#tab-inventory.active')) initInventoryTable();
+                    if (el.querySelector('#tab-movements.active')) initMovementsTable();
+                });
+            });
+
             document.addEventListener('livewire:initialized', () => {
                 console.log('⚡ Livewire initialized - setting up DataTable events');
                 
@@ -842,39 +843,7 @@
             $('[data-toggle="tooltip"]').tooltip();
         });
 
-        // Re-initialize tooltips after Livewire updates
-        document.addEventListener('livewire:updated', function() {
-            $('[data-toggle="tooltip"]').tooltip();
-        });
 
-        document.addEventListener('livewire:load', () => {
-            console.log('warehouse-detail :: livewire:load');
-
-            if (!(window.Livewire && typeof Livewire.on === 'function')) {
-                console.warn('warehouse-detail :: Livewire helpers not available, skipping DataTable re-init hooks');
-                return;
-            }
-
-            Livewire.on('warehouseLoaded', () => {
-                console.log('warehouse-detail :: warehouseLoaded event received');
-                setTimeout(() => {
-                    initWarehouseDetailDataTables();
-                }, 150);
-            });
-
-            if (typeof Livewire.hook === 'function') {
-                Livewire.hook('message.processed', (message, component) => {
-                    if (component.fingerprint?.name === 'warehouse.warehouse-detail') {
-                        if (component.el && component.el.querySelector('#inventoryTable')) {
-                            console.log('warehouse-detail :: message processed, re-initializing tables');
-                            setTimeout(() => {
-                                initWarehouseDetailDataTables();
-                            }, 100);
-                        }
-                    }
-                });
-            }
-        });
     </script>
 
     <style>

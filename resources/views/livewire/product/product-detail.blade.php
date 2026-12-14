@@ -946,22 +946,8 @@
         // Helper functions for export customization
         function getProductName() {
             var productName = 'Unknown Product';
-            // Try to get product name from various sources
-            if (typeof window.livewire !== 'undefined' && window.livewire.find('product-stock-card')) {
-                var component = window.livewire.find('product-stock-card');
-                if (component && component.get('product') && component.get('product').name_en) {
-                    productName = component.get('product').name_en;
-                }
-            }
-            // Fallback: try to get from page title or other elements
-            var titleElement = document.querySelector('.panel-title');
-            if (titleElement && titleElement.textContent.includes('Stock Card')) {
-                // Extract product name from context if available
-                var productElement = document.querySelector('[data-product-name]');
-                if (productElement) {
-                    productName = productElement.getAttribute('data-product-name');
-                }
-            }
+            const label = document.querySelector('#tab-stock-card [data-product-name]');
+            productName = label?.dataset.productName || productName;
             return productName.replace(/[^a-zA-Z0-9]/g, '_');
         }
 
@@ -969,16 +955,7 @@
             var startDate = 'Unknown';
             var endDate = 'Unknown';
             
-            // Try to get dates from Livewire component
-            if (typeof window.livewire !== 'undefined' && window.livewire.find('product-stock-card')) {
-                var component = window.livewire.find('product-stock-card');
-                if (component) {
-                    startDate = component.get('startDate') || 'Unknown';
-                    endDate = component.get('endDate') || 'Unknown';
-                }
-            }
-            
-            // Fallback: try to get from form inputs
+            // Use the visible stock-card filters for the export.
             var startInput = document.querySelector('input[wire\\:model\\.live="startDate"]');
             var endInput = document.querySelector('input[wire\\:model\\.live="endDate"]');
             
@@ -1006,25 +983,7 @@
         function getBranchName() {
             var branchName = 'Unknown_Branch';
             
-            // Try to get branch name from Livewire component
-            if (typeof window.livewire !== 'undefined' && window.livewire.find('product-stock-card')) {
-                var component = window.livewire.find('product-stock-card');
-                if (component) {
-                    var selectedBranchId = component.get('selectedBranchId');
-                    if (selectedBranchId) {
-                        // Extract branch name from selectedBranchId
-                        if (selectedBranchId.startsWith('branch_')) {
-                            branchName = 'Branch_' + selectedBranchId.replace('branch_', '');
-                        } else if (selectedBranchId.startsWith('warehouse_')) {
-                            branchName = 'Warehouse_' + selectedBranchId.replace('warehouse_', '');
-                        } else {
-                            branchName = 'All_Branches';
-                        }
-                    }
-                }
-            }
-            
-            // Fallback: try to get from dropdown
+            // Read the same branch choice that is displayed in the dropdown.
             var branchSelect = document.querySelector('select[wire\\:model\\.live="selectedBranchId"]');
             if (branchSelect && branchSelect.value) {
                 var selectedText = branchSelect.options[branchSelect.selectedIndex].text;
@@ -1329,37 +1288,13 @@
                 scheduleStockCardInit('DOMContentLoaded', 500);
             });
 
-            document.addEventListener('livewire:load', function() {
-
-            if (typeof Livewire !== 'undefined' && Livewire.hook) {
-                Livewire.hook('message.sent', function() {
-                    destroyStockCardDataTable();
+            document.addEventListener('livewire:init', () => {
+                Livewire.hook('morph', ({ el }) => {
+                    if (el.querySelector('.datatable-stock-card')) destroyStockCardDataTable();
                 });
-
-                    Livewire.hook('message.processed', function(message, component) {
-                        try {
-                            var componentName = component?.fingerprint?.name || 'unknown';
-                            var hasTableInComponent = false;
-
-                            if (component && component.el && typeof component.el.querySelector === 'function') {
-                                hasTableInComponent = !!component.el.querySelector('.datatable-stock-card');
-                            }
-
-                            var hasTableInDocument = !!document.querySelector('.datatable-stock-card');
-
-                            if (hasTableInComponent || hasTableInDocument) {
-                                scheduleStockCardInit('Livewire message.processed (' + componentName + ')', 350);
-                            }
-                        } catch (hookError) {
-                            console.error('Error in Livewire message.processed hook for stock card init:', hookError);
-                        }
-                    });
-                } else {
-                    console.warn('Livewire.hook not available; falling back to livewire:updated event for stock card init.');
-                    document.addEventListener('livewire:updated', function() {
-                        scheduleStockCardInit('fallback livewire:updated', 350);
-                    });
-                }
+                Livewire.hook('morphed', ({ el }) => {
+                    if (el.querySelector('.datatable-stock-card')) scheduleStockCardInit('Livewire morph', 350);
+                });
             });
         }
 
