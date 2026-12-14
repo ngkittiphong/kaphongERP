@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Rules\ProfileImage;
+
 /**
  * Centralized Validation Rules Service
  * 
@@ -40,8 +42,8 @@ class ValidationRulesService
         return [
             // User fields
             'username' => 'required|string|unique:users,username|max:255',
-            'email' => 'required|email|unique:users,email|max:255',
-            'password' => 'required|min:8|confirmed',
+            'email' => 'bail|required|string|max:255|not_regex:/[\r\n]/|email|unique:users,email',
+            'password' => 'required|string|min:8|confirmed',
             'password_confirmation' => 'required|same:password',
             'user_type_id' => 'required|exists:user_types,id',
             'user_status_id' => 'required|exists:user_statuses,id',
@@ -55,8 +57,8 @@ class ValidationRulesService
             'prefix_th' => 'nullable|string|max:50',
             'birth_date' => 'nullable|date',
             'description' => 'nullable|string',
-            'avatar' => 'nullable|string',
-            'sign_img' => 'nullable|string',
+            'avatar' => ['nullable', new ProfileImage],
+            'sign_img' => ['nullable', new ProfileImage],
         ];
     }
 
@@ -68,8 +70,8 @@ class ValidationRulesService
         return [
             // User fields
             'username' => 'required|string|unique:users,username,' . $userId . '|max:255',
-            'email' => 'required|email|unique:users,email,' . $userId . '|max:255',
-            'password' => 'nullable|min:8|confirmed',
+            'email' => 'bail|required|string|max:255|not_regex:/[\r\n]/|email|unique:users,email,' . $userId,
+            'password' => 'nullable|string|min:8|confirmed',
             'password_confirmation' => 'nullable|same:password',
             'user_type_id' => 'required|exists:user_types,id',
             'user_status_id' => 'required|exists:user_statuses,id',
@@ -83,8 +85,8 @@ class ValidationRulesService
             'prefix_th' => 'nullable|string|max:50',
             'birth_date' => 'nullable|date',
             'description' => 'nullable|string',
-            'avatar' => 'nullable|string',
-            'sign_img' => 'nullable|string',
+            'avatar' => ['nullable', new ProfileImage],
+            'sign_img' => ['nullable', new ProfileImage],
         ];
     }
 
@@ -94,7 +96,7 @@ class ValidationRulesService
     public static function getPasswordChangeRules(): array
     {
         return [
-            'new_password' => 'required|min:8',
+            'new_password' => 'required|string|min:8',
             'new_password_confirmation' => 'required|same:new_password',
             'request_change_pass' => 'boolean',
         ];
@@ -107,7 +109,7 @@ class ValidationRulesService
     {
         return [
             'current_password' => 'required',
-            'new_password' => 'required|min:8',
+            'new_password' => 'required|string|min:8',
             'new_password_confirmation' => 'required|same:new_password',
         ];
     }
@@ -182,8 +184,8 @@ class ValidationRulesService
     {
         return [
             'min_length' => 8,
-            'rules' => 'required|min:8',
-            'confirmed_rules' => 'required|min:8|confirmed',
+            'rules' => 'required|string|min:8',
+            'confirmed_rules' => 'required|string|min:8|confirmed',
         ];
     }
 

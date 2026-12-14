@@ -25,15 +25,16 @@ Route::get('/user/signin_process', function () {
 Route::post('/user/signin_process', [UserController::class, 'signinProcess']);
 Route::get('/user/signOut', [UserController::class, 'signOut'])->name('user.signOut')->middleware('auth');
 //api
-Route::post('/users/{id}/change-password', [UserController::class, 'changePassword'])->middleware('auth');
+Route::post('/users/{id}/change-password', [UserController::class, 'changePassword'])->whereNumber('id')
+    ->middleware(['auth', \App\Http\Middleware\ForcePasswordChange::class, 'can:menu.user_management']);
 
 // Force password change routes
 Route::get('/user/change-password', function () {
     return view('user.force_change_pwd');
-})->name('user.change-password')->middleware('auth');
+})->name('user.change-password')->middleware(['auth', \App\Http\Middleware\ForcePasswordChange::class]);
 Route::post('/user/change-password', [UserController::class, 'forceChangePassword'])
     ->name('user.change-password.update')
-    ->middleware('auth');
+    ->middleware(['auth', \App\Http\Middleware\ForcePasswordChange::class]);
 
 //unuse
 //Route::post('/user/user_create', [UserController::class, 'store'])->name('users.store');
@@ -168,7 +169,6 @@ Route::get('/debug/language', function() {
         'session_locale' => session('locale'),
         'test_translation' => __t('menu.main', 'Main'),
         'products_translation' => __t('menu.products', 'Products'),
-        'session_id' => session()->getId(),
         'timestamp' => now()
     ]);
 });

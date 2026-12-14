@@ -194,20 +194,14 @@
         }
         function setAvatarFromSlim(slimId) {
             const slim = document.getElementById(slimId);
-            console.debug('[setAvatarFromSlim] slim element:', slim);
             if (!slim) {
-                console.debug('[setAvatarFromSlim] No slim element found, aborting.');
                 return;
             }
 
             const base64Data = getSlimResultImage(slim);
-            console.debug('[setAvatarFromSlim] base64Data:', base64Data);
 
             if (base64Data) {
-                console.debug('[setAvatarFromSlim] Setting avatar on Livewire component.');
                 @this.set('avatar', base64Data);
-            } else {
-                console.debug('[setAvatarFromSlim] No base64Data found, nothing to set.');
             }
         }
 

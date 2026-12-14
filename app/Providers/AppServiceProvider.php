@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Services\Hr\HrPermissions;
@@ -27,7 +28,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Livewire::addPersistentMiddleware([SetLocale::class]);
+        Livewire::addPersistentMiddleware([
+            SetLocale::class,
+            ForcePasswordChange::class,
+            \Spatie\Permission\Middleware\PermissionMiddleware::class,
+        ]);
 
         Gate::before(function (User $user, string $ability): ?bool {
             if ($ability === 'hr.access.manage') {

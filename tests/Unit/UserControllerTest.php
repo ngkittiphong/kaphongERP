@@ -475,18 +475,12 @@ class UserControllerTest extends TestCase
     /** @test */
     public function it_handles_csrf_token_mismatch_gracefully()
     {
-        // Simulate a CSRF token mismatch by creating a request without proper token
-        $request = Request::create('/user/signin_process', 'POST', [
+        // Laravel skips CSRF checks in testing. Exercise the web middleware for this request.
+        $this->app['env'] = 'csrf-test';
+        $this->post('/user/signin_process', [
             'username' => 'testuser',
             'password' => 'password123',
-        ]);
-        
-        // Remove CSRF token to simulate mismatch
-        $request->headers->remove('X-CSRF-TOKEN');
-        
-        $response = $this->userController->signinProcess($request);
-        
-        $this->assertInstanceOf(\Illuminate\Http\RedirectResponse::class, $response);
-        $this->assertStringContainsString('/user/login', $response->getTargetUrl());
+        ])->assertStatus(419);
+        $this->assertGuest();
     }
 }

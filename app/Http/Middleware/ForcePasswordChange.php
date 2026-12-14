@@ -44,7 +44,6 @@ class ForcePasswordChange
                 
                 \Log::info('Session expired for user with force password change', [
                     'user_id' => $user->id,
-                    'username' => $user->username,
                     'session_lifetime' => $sessionLifetime,
                     'last_activity' => $sessionLastActivity,
                     'current_time' => now()->timestamp
@@ -60,6 +59,7 @@ class ForcePasswordChange
             // Allow access to password change route and logout
             $allowedRoutes = [
                 'user.change-password',
+                'user.change-password.update',
                 'user.signOut',
                 'login'
             ];
@@ -73,7 +73,9 @@ class ForcePasswordChange
             }
         } else {
             // User doesn't need to change password, check for general session expiration
-            $this->checkGeneralSessionExpiration($request);
+            if ($redirect = $this->checkGeneralSessionExpiration($request)) {
+                return $redirect;
+            }
         }
 
         return $next($request);

@@ -105,8 +105,7 @@ abstract class BaseListComponent extends Component
                 \Log::info("🔥 {$this->eventPrefix}Selected event dispatched");
             }
         } catch (\Exception $e) {
-            \Log::error("🔥 Error in selectItem: " . $e->getMessage());
-            \Log::error("🔥 Stack trace: " . $e->getTraceAsString());
+            \Log::error('Item selection failed', ['exception_type' => $e::class]);
         }
     }
 

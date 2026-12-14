@@ -4,28 +4,28 @@ namespace App\Livewire\Hr;
 
 use App\Models\Hr\Employee;
 use App\Services\Hr\HrScope;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class EmployeeDetail extends Component
 {
-    public Employee $record;
+    #[Locked]
+    public int $employeeId;
 
-    public function mount(int $employee, HrScope $scope): void
+    public function mount(int $employee): void
     {
-        abort_unless(auth()->user()->can('hr.employees.view'), 403);
-        $this->record = $this->visibleEmployees($scope)->with(['company', 'branch', 'department', 'position', 'user'])
-            ->findOrFail($employee);
+        $this->employeeId = $employee;
     }
 
-    public function render()
+    public function render(HrScope $scope)
     {
-        return view('livewire.hr.employee-detail')
+        Gate::authorize('hr.employees.view');
+        $record = $scope->forBranches(Employee::query(), auth()->user())
+            ->with(['company', 'branch', 'department', 'position', 'user'])
+            ->find($this->employeeId) ?? abort(404);
+
+        return view('livewire.hr.employee-detail', compact('record'))
             ->layout('components.hr-layout', ['title' => __('hr-employee.employee_details')]);
-    }
-
-    private function visibleEmployees(HrScope $scope): Builder
-    {
-        return $scope->forBranches(Employee::query(), auth()->user());
     }
 }

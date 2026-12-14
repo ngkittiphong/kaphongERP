@@ -138,16 +138,13 @@ function handleRequest(xhr) {
     xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
 
     const slim = document.getElementById('slim-avatar_panel');
-    console.debug('[handleRequest] slim element:', slim);
     if (!slim) {
-        console.debug('[handleRequest] No slim element found, aborting.');
         return;
     }
 
     // Get base64 data from Slim - try multiple methods
     const base64Data = getSlimResultImage(slim);
     
-    console.debug('[handleRequest] Final base64Data:', base64Data ? base64Data.substring(0, 50) + '...' : 'null');
 
     if (base64Data) {
         // Store for window access
@@ -191,15 +188,12 @@ function handleRequestSign(xhr) {
     xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
 
     const slim = document.getElementById('slim-sign_panel');
-    console.debug('[handleRequestSign] slim element:', slim);
     if (!slim) {
-        console.debug('[handleRequestSign] No slim-sign element found, aborting.');
         return;
     }
 
     // Get base64 data from Slim - try multiple methods
     const base64Data = getSlimResultImage(slim);
-    console.debug('[handleRequestSign] Final base64Data:', base64Data ? base64Data.substring(0, 50) + '...' : 'null');
 
     if (base64Data) {
         window.sign_output = base64Data;
@@ -231,7 +225,6 @@ function handleRequestSign(xhr) {
 
 function handleUpload(error, data, response) {
     if (error) {
-        console.error('Upload error:', error);
         Swal.fire({
             icon: 'error',
             title: 'Upload Error',
@@ -260,7 +253,6 @@ function handleUpload(error, data, response) {
 }
 
 function handleServerError(error, defaultError) {
-    console.error('Server error:', error || defaultError);
     Swal.fire({
         icon: 'error',
         title: 'Server Error',
@@ -271,7 +263,6 @@ function handleServerError(error, defaultError) {
 
 
 function handleSignatureDelete() {
-    console.debug('[handleSignatureDelete] called');
     
     // Show confirmation dialog
     Swal.fire({
@@ -323,7 +314,6 @@ function handleSignatureDelete() {
                 }
             })
             .catch(error => {
-                console.error('Error deleting signature:', error);
                 Swal.fire({
                     icon: 'error',
                     title: 'Error',
@@ -396,7 +386,6 @@ function attachNicknameSaveListener() {
                 }
             })
             .catch(error => {
-                console.error('Error:', error);
                 if (nicknameInput) nicknameInput.classList.add('is-invalid');
                 if (errorDiv) errorDiv.textContent = 'Error updating nickname. Please try again.';
             });

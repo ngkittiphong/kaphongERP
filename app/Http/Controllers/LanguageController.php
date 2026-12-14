@@ -16,18 +16,7 @@ class LanguageController
         $locale = $request->input('locale');
         $supportedLocales = ['en', 'th'];
         
-        // Log for debugging
-        if (config('app.debug')) {
-            \Log::info('Language switch request:', [
-                'locale' => $locale,
-                'session_id' => session()->getId(),
-                'current_locale' => session('locale'),
-                'user_agent' => $request->userAgent(),
-                'ip' => $request->ip()
-            ]);
-        }
-        
-        if (!in_array($locale, $supportedLocales)) {
+        if (!in_array($locale, $supportedLocales, true)) {
             if ($request->expectsJson()) {
                 return response()->json(['error' => 'Unsupported locale'], 400);
             }
@@ -36,14 +25,6 @@ class LanguageController
         
         // Set locale in session
         session(['locale' => $locale]);
-        
-        // Log successful switch
-        if (config('app.debug')) {
-            \Log::info('Language switched successfully:', [
-                'new_locale' => $locale,
-                'session_id' => session()->getId()
-            ]);
-        }
         
         if ($request->expectsJson()) {
             return response()->json([

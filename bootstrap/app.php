@@ -3,7 +3,12 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Exceptions\UnauthorizedException;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -16,14 +21,29 @@ return Application::configure(basePath: dirname(__DIR__))
         __DIR__.'/../app/Console/Commands',
     ])
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR
+            | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PORT);
+
         $middleware->alias([
-            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
-            'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
-            'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+            'role' => RoleMiddleware::class,
+            'permission' => PermissionMiddleware::class,
+            'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->dontFlash(['device_username', 'card_number', 'push_token']);
+        $exceptions->dontFlash([
+            '_token', 'token', 'api_key', 'new_password', 'new_password_confirmation',
+            'confirm_password', 'device_username', 'device_password', 'card_number', 'push_token',
+        ]);
+
+        // Query bindings, previous exceptions and trace arguments can contain credentials.
+        $exceptions->report(function (Throwable $exception): void {
+            Log::error('Unhandled exception', [
+                'exception_type' => $exception::class,
+                'file' => basename($exception->getFile()),
+                'line' => $exception->getLine(),
+            ]);
+        })->stop();
 
         $exceptions->render(function (UnauthorizedException $exception, $request) {
             if ($request->expectsJson()) {

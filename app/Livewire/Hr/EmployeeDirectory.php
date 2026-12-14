@@ -6,12 +6,15 @@ use App\Models\Hr\Department;
 use App\Models\Hr\Employee;
 use App\Models\Hr\Position;
 use App\Models\User;
+use App\Services\Hr\AttendanceQueries;
 use App\Services\Hr\HrAudit;
 use App\Services\Hr\HrScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -20,6 +23,7 @@ class EmployeeDirectory extends Component
 {
     use WithFileUploads, WithPagination;
 
+    #[Locked]
     public ?int $employeeId = null;
 
     public ?int $selectedEmployeeId = null;
@@ -60,9 +64,17 @@ class EmployeeDirectory extends Component
 
     public bool $showForm = false;
 
-    public function mount(): void
+    public function boot(): void
     {
-        abort_unless(auth()->user()->can('hr.employees.view'), 403);
+        Gate::authorize('hr.employees.view');
+    }
+
+    public function hydrate(HrScope $scope): void
+    {
+        if ($this->employeeId !== null) {
+            Gate::authorize('hr.employees.manage');
+            abort_unless($this->visibleEmployees($scope)->whereKey($this->employeeId)->exists(), 404);
+        }
     }
 
     public function updatedSearch(): void
@@ -129,7 +141,7 @@ class EmployeeDirectory extends Component
             'lastNameTh' => ['nullable', 'string', 'max:100'],
             'employmentStartDate' => ['nullable', 'date'],
             'employmentStatus' => ['required', Rule::in(['active', 'inactive', 'terminated'])],
-            'photo' => ['nullable', 'image', 'max:5120'],
+            'photo' => ['bail', 'nullable', 'image', 'mimes:jpg,jpeg,png,gif,bmp,webp', 'max:5120', 'dimensions:min_width=1,min_height=1'],
         ]);
         $branch = $scope->branches(auth()->user())->findOrFail($this->branchId);
         $this->assertOrganization($scope, $branch->company_id);
@@ -187,7 +199,7 @@ class EmployeeDirectory extends Component
     public function delete(int $id, HrScope $scope, HrAudit $audit): void
     {
         abort_unless(auth()->user()->can('hr.employees.manage'), 403);
-        $employee = $this->visibleEmployees($scope)->findOrFail($id);
+        $employee = $this->visibleEmployees($scope)->find($id) ?? abort(404);
         DB::transaction(function () use ($employee, $audit) {
             $employee->delete();
             $audit->write(auth()->user(), 'employee.delete', 'employee', $employee->id,
@@ -199,6 +211,9 @@ class EmployeeDirectory extends Component
         if ($this->selectedEmployeeId === $employee->id) {
             $this->selectedEmployeeId = null;
         }
+        if ($this->employeeId === $employee->id) {
+            $this->resetForm();
+        }
     }
 
     public function render(HrScope $scope)
@@ -207,7 +222,9 @@ class EmployeeDirectory extends Component
         $companyIds = $branches->pluck('company_id')->unique();
         $departments = $scope->forCompanies(Department::query(), auth()->user())->whereIn('company_id', $companyIds)->active()->orderBy('name_en')->get();
         $positions = $scope->forCompanies(Position::query(), auth()->user())->whereIn('company_id', $companyIds)->active()->orderBy('title_en')->get();
-        $users = User::query()->select(['id', 'username', 'email'])->orderBy('username')->get();
+        $users = auth()->user()->can('hr.employees.manage')
+            ? User::query()->select(['id', 'username', 'email'])->orderBy('username')->get()
+            : collect();
         $employees = $this->visibleEmployees($scope)
             ->with(['branch', 'department', 'position', 'user.profile'])
             ->when($this->filterBranchId, fn (Builder $query) => $query->where('branch_id', $this->filterBranchId))
@@ -235,7 +252,7 @@ class EmployeeDirectory extends Component
             : collect();
 
         $attendanceDays = $selectedEmployee && auth()->user()->can('hr.attendance.view')
-            ? app(\App\Services\Hr\AttendanceQueries::class)->days(auth()->user())->where('employee_id', $selectedEmployee->id)
+            ? app(AttendanceQueries::class)->days(auth()->user())->where('employee_id', $selectedEmployee->id)
                 ->orderByDesc('work_date')->limit(10)->get()
             : collect();
         $auditEntries = $selectedEmployee

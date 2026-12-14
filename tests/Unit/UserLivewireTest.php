@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 class UserLivewireTest extends TestCase
 {
@@ -46,6 +47,9 @@ class UserLivewireTest extends TestCase
             'user_type_id' => $this->userType->id,
             'request_change_pass' => false,
         ]);
+
+        $this->user->givePermissionTo(Permission::findOrCreate('menu.user_management', 'web'));
+        $this->actingAs($this->user);
 
         UserProfileModel::create([
             'user_id' => $this->user->id,

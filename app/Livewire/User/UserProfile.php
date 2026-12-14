@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 
 class UserProfile extends Component
@@ -36,6 +37,11 @@ class UserProfile extends Component
         'createUserProfile' => 'createUserProfile',
         'deleteUser' => 'deleteUser'
     ];
+
+    public function boot(): void
+    {
+        Gate::authorize('menu.user_management');
+    }
 
     public function mount($user = null)
     {
@@ -64,7 +70,6 @@ class UserProfile extends Component
         }
         
         if ($this->user && !$this->user->profile) {
-            \Log::warning("User {$userId} has no profile");
             $this->user->profile = null;
         }else{
             $this->nickname = $this->user->profile->nickname;
@@ -163,10 +168,8 @@ class UserProfile extends Component
                         $this->addError($field, $message);
                     }
                 }
-                \Log::error("❌ Validation errors: " . json_encode($errorData['errors']));
             } else {
                 $this->addError('form', $errorMessage);
-                \Log::error("❌ Form error: " . $errorMessage);
             }
         }
             
@@ -213,7 +216,6 @@ class UserProfile extends Component
                 'avatar'               => $this->avatar,
                 ];
 
-        \Log::debug("About to create user with data:", $requestData);
         $request = new Request($requestData);
 
         // Instantiate the controller and call its store method
@@ -237,10 +239,8 @@ class UserProfile extends Component
             // Get error message from response
             $resultData = json_decode($response->getContent(), true);
             $resultMessage = $resultData['message'] ?? 'Failed to create user & profile.';
-            $resultError = $resultData['error'] ?? '';
             
             \Log::error("❌ User creation failed with status: " . $response->status());
-            \Log::error("❌ Response content: " . $response->getContent());
             
             // Add errors to form validation
             if (isset($resultData['errors'])) {
@@ -250,15 +250,12 @@ class UserProfile extends Component
                         $this->addError($field, $message);
                     }
                 }
-                \Log::error("❌ Validation errors: " . json_encode($resultData['errors']));
-            } elseif (isset($errorData['error'])) {
+            } elseif (isset($resultData['error'])) {
                 // Handle single error message
                 $this->addError('form', $resultMessage);
-                \Log::error("❌ Form error: " . $resultMessage);
             } else {
                 // Handle generic error
                 session()->flash('error', $resultMessage);
-                \Log::error("❌ Failed to create user & profile: " . $resultMessage);
             }
 
             // Re-initialize Slim after errors since the DOM re-rendered
@@ -299,7 +296,6 @@ class UserProfile extends Component
             $this->showEditProfileForm = false;
             // Reload the user to reflect updated relations/types in UI
             $this->user = User::with('profile')->find($this->user->id);
-            \Log::debug('After update - user_type_id', ['user_type_id' => $this->user->user_type_id]);
             $this->dispatch('refreshComponent');
             $this->dispatch('accessUserSelected', $this->user->id);
         } else {
@@ -310,10 +306,8 @@ class UserProfile extends Component
             // Add errors to form validation
             if (isset($errorData['error'])) {
                 $this->addError('form', $errorMessage);
-                \Log::error("❌ Form validation error: " . $errorMessage);
             } else {
                 session()->flash('error', $errorMessage);
-                \Log::error("❌ Failed to update user & profile: " . $errorMessage);
             }
         }
         $this->dispatch('refreshUserList');
@@ -355,7 +349,7 @@ class UserProfile extends Component
             $this->dispatch('accessUserSelected', 0);
 
         } catch (\Exception $e) {
-            \Log::error("Error deleting user: " . $e->getMessage());
+            \Log::error('User deletion failed', ['exception_type' => $e::class]);
             session()->flash('error', 'An error occurred while deleting the user. Please try again.');
         }
     }

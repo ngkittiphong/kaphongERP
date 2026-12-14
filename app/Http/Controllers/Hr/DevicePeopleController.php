@@ -159,7 +159,7 @@ class DevicePeopleController
         ]);
 
         $sample = match ($data['operation']) {
-            'face_upload' => $request->file('photo')->get(),
+            'face_upload' => $data['photo']->get(),
             'card_enroll' => $data['card_number'],
             'finger_capture' => (int) $data['finger_id'],
             default => null,

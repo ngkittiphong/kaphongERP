@@ -95,7 +95,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             })
             .catch(error => {
-                console.error('Error:', error);
                 Swal.fire({
                     icon: 'error',
                     title: 'Error',
@@ -196,7 +195,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             })
             .catch(error => {
-                console.error('Error:', error);
                 Swal.fire({
                     icon: 'error',
                     title: 'Error',
@@ -262,9 +260,7 @@ $(document).ready(function() {
             // Get CSRF token from meta tag or form
             const token = $('meta[name="csrf-token"]').attr('content') || '{{ csrf_token() }}';
             
-            console.log('🔑 CSRF Token found:', token ? 'Yes' : 'No');
             console.log('🌐 Sending AJAX request to:', '{{ route("language.switch") }}');
-            console.log('📦 Request data:', { locale: locale, _token: token });
             
             // Send AJAX request to switch language
             $.ajax({
@@ -304,9 +300,7 @@ $(document).ready(function() {
                     }
                 },
                 error: function(xhr, status, error) {
-                    console.error('❌ Language switch error:', xhr.responseText, status, error);
                     console.error('📊 Response status:', xhr.status);
-                    console.error('📊 Response headers:', xhr.getAllResponseHeaders());
                     $('.current-locale').text(originalText);
                     
                     // Show error message
@@ -336,73 +330,58 @@ $(document).ready(function() {
 <script>
 <!-- Slim Script -->
 function normalizeImageSource(source) {
-    console.debug('[normalizeImageSource] called with:', source);
 
     if (!source) {
-        console.debug('[normalizeImageSource] source is falsy, returning null');
         return null;
     }
 
     if (source instanceof HTMLCanvasElement) {
         try {
             const dataUrl = source.toDataURL('image/png');
-            console.debug('[normalizeImageSource] source is canvas, dataUrl:', dataUrl);
             return dataUrl;
         } catch (error) {
-            console.error('[normalizeImageSource] Failed to convert Slim canvas to data URL:', error);
             return null;
         }
     }
 
     if (source instanceof HTMLImageElement) {
-        console.debug('[normalizeImageSource] source is image element, src:', source.src);
         return source.src || null;
     }
 
     if (typeof source === 'string' && source.trim() !== '') {
-        console.debug('[normalizeImageSource] source is string:', source);
         return source;
     }
 
-    console.debug('[normalizeImageSource] source did not match any type, returning null');
     return null;
 }
 
 function extractImage(data) {
-    console.debug('[extractImage] called with:', data);
 
     if (!data) {
-        console.debug('[extractImage] data is falsy, returning null');
         return null;
     }
 
     const candidates = [];
 
     if (data.output) {
-        console.debug('[extractImage] data.output found:', data.output);
         candidates.push(data.output.image, data.output.data, data.output.dataUrl, data.output.src);
     }
 
     candidates.push(data.image, data.data, data.dataUrl, data.src);
 
     for (const candidate of candidates) {
-        console.debug('[extractImage] checking candidate:', candidate);
         const normalized = normalizeImageSource(candidate);
         if (normalized) {
-            console.debug('[extractImage] found normalized candidate:', normalized);
             return normalized;
         }
     }
 
-    console.debug('[extractImage] no valid candidate found, returning null');
     return null;
 }
 
 function getSlimResultImage(slimElement) {
-    console.debug('[getSlimResultImage] called with:', slimElement);
 
     if (!slimElement) {
-        console.debug('[getSlimResultImage] slimElement is falsy, returning null');
         return null;
     }
 
@@ -410,66 +389,56 @@ function getSlimResultImage(slimElement) {
 
     if (slimElement.slim) {
         const controller = slimElement.slim;
-        console.debug('[getSlimResultImage] slimElement.slim found:', controller);
 
         if (typeof controller.getData === 'function') {
             try {
                 const data = controller.getData();
-                console.debug('[getSlimResultImage] controller.getData() result:', data);
                 possibleDatasets.push(data);
-            } catch (error) {
-                console.error('[getSlimResultImage] Error calling slim.getData():', error);
+            } catch {
+                // Try the remaining image sources without exposing upload data.
             }
         }
 
         if (controller.data) {
-            console.debug('[getSlimResultImage] controller.data found:', controller.data);
             possibleDatasets.push(controller.data);
         }
 
         if (controller._data) {
-            console.debug('[getSlimResultImage] controller._data found:', controller._data);
             possibleDatasets.push(controller._data);
         }
     }
 
     if (typeof Slim !== 'undefined') {
-        console.debug('[getSlimResultImage] Slim global is defined');
         if (typeof Slim.getData === 'function') {
             try {
                 const data = Slim.getData(slimElement);
-                console.debug('[getSlimResultImage] Slim.getData() result:', data);
                 possibleDatasets.push(data);
-            } catch (error) {
-                console.error('[getSlimResultImage] Error calling Slim.getData:', error);
+            } catch {
+                // Try the remaining image sources without exposing upload data.
             }
         }
 
         if (typeof Slim.getImages === 'function') {
             try {
                 const images = Slim.getImages(slimElement);
-                console.debug('[getSlimResultImage] Slim.getImages() result:', images);
                 if (images) {
                     possibleDatasets.push(images);
                 }
-            } catch (error) {
-                console.error('[getSlimResultImage] Error calling Slim.getImages:', error);
+            } catch {
+                // Try the remaining image sources without exposing upload data.
             }
         }
     }
 
     for (const dataset of possibleDatasets) {
         if (!dataset) {
-            console.debug('[getSlimResultImage] dataset is falsy, skipping');
             continue;
         }
 
         const items = Array.isArray(dataset) ? dataset : [dataset];
         for (const item of items) {
-            console.debug('[getSlimResultImage] extracting image from item:', item);
             const extracted = extractImage(item);
             if (extracted) {
-                console.debug('[getSlimResultImage] extracted image:', extracted);
                 return extracted;
             }
         }
@@ -477,17 +446,14 @@ function getSlimResultImage(slimElement) {
 
     const resultImage = slimElement.querySelector('.slim-result img.in');
     if (resultImage && resultImage.src) {
-        console.debug('[getSlimResultImage] found .slim-result img.in:', resultImage.src);
         return resultImage.src;
     }
 
     const fallbackImage = slimElement.querySelector('.slim-area img');
     if (fallbackImage && fallbackImage.src) {
-        console.debug('[getSlimResultImage] found .slim-area img:', fallbackImage.src);
         return fallbackImage.src;
     }
 
-    console.debug('[getSlimResultImage] no image found, returning null');
     return null;
 }
 

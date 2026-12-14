@@ -23,14 +23,7 @@ class EnsureTokenIsValid
             // If user is not authenticated, redirect to login using our custom path
             return redirect('/user/login');
         }
-        \Log::info('Request details:', [
-            'method' => $request->method(),
-            'url' => $request->url(),
-            'path' => $request->path(),
-            'query' => $request->query(),
-            'headers' => $request->headers->all(),
-            'ip' => $request->ip()
-        ]);
+
         return $next($request);
     }
 } 

@@ -26,12 +26,12 @@ class WarehouseController
             'address_th' => 'nullable|string',
             'address_en' => 'nullable|string',
             'phone_number' => 'nullable|string|max:20',
-            'email' => 'nullable|email|max:100',
+            'email' => 'bail|nullable|string|max:100|not_regex:/[\r\n]/|email',
             'is_active' => 'boolean',
             'is_main_warehouse' => 'boolean',
             'description' => 'nullable|string',
             'contact_name' => 'nullable|string|max:100',
-            'contact_email' => 'nullable|email|max:100',
+            'contact_email' => 'bail|nullable|string|max:100|not_regex:/[\r\n]/|email',
             'contact_mobile' => 'nullable|string|max:20',
         ]);
 
@@ -62,12 +62,12 @@ class WarehouseController
             'address_th' => 'nullable|string',
             'address_en' => 'nullable|string',
             'phone_number' => 'nullable|string|max:20',
-            'email' => 'nullable|email|max:100',
+            'email' => 'bail|nullable|string|max:100|not_regex:/[\r\n]/|email',
             'is_active' => 'boolean',
             'is_main_warehouse' => 'boolean',
             'description' => 'nullable|string',
             'contact_name' => 'nullable|string|max:100',
-            'contact_email' => 'nullable|email|max:100',
+            'contact_email' => 'bail|nullable|string|max:100|not_regex:/[\r\n]/|email',
             'contact_mobile' => 'nullable|string|max:20',
         ]);
 

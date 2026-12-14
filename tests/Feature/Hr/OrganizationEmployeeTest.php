@@ -10,6 +10,7 @@ use App\Models\Hr\Employee;
 use App\Models\User;
 use Database\Seeders\HrPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -31,6 +32,7 @@ class OrganizationEmployeeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         $typeId = DB::table('user_types')->insertGetId(['name' => 'Admin', 'sign' => 'admin', 'created_at' => now(), 'updated_at' => now()]);
         $statusId = DB::table('user_statuses')->insertGetId(['name' => 'Active', 'sign' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $this->companyId = DB::table('companies')->insertGetId([
@@ -140,6 +142,35 @@ class OrganizationEmployeeTest extends TestCase
         Livewire::test(EmployeeDetail::class, ['employee' => $allowed->id])->assertSee('EMP-ALLOWED');
         $this->get(route('hr.employees.show', $restricted))->assertNotFound();
         $this->get(route('hr.employees.photo', $restricted))->assertNotFound();
+    }
+
+    public function test_branch_revocation_applies_to_open_detail_and_edit_forms(): void
+    {
+        $employee = $this->employee('EMP-REVOKED', $this->branchOneId);
+        $detail = Livewire::test(EmployeeDetail::class, ['employee' => $employee->id]);
+        $directory = Livewire::test(EmployeeDirectory::class)->call('edit', $employee->id);
+
+        DB::table('hr_branch_access')->where('user_id', $this->manager->id)
+            ->where('branch_id', $this->branchOneId)->delete();
+
+        $detail->call('$refresh')->assertNotFound();
+        $directory->call('save')->assertNotFound();
+        Livewire::test(EmployeeDirectory::class)->call('delete', $employee->id)->assertNotFound();
+        $this->assertSame($this->branchOneId, $employee->fresh()->branch_id);
+        $this->assertNotSoftDeleted($employee);
+    }
+
+    public function test_employee_photo_must_be_an_image_and_is_stored_privately(): void
+    {
+        $employee = $this->employee('EMP-PHOTO', $this->branchOneId);
+        $editor = Livewire::test(EmployeeDirectory::class)->call('edit', $employee->id);
+        $editor->set('photo', UploadedFile::fake()->createWithContent('photo.jpg', 'plain text'))
+            ->call('save')->assertHasErrors('photo');
+        $this->assertNull($employee->fresh()->photo_path);
+        $editor->set('photo', UploadedFile::fake()->image('photo.jpg'))
+            ->call('save')->assertHasNoErrors();
+        Storage::disk('local')->assertExists($employee->fresh()->photo_path);
+        $this->get(route('hr.employees.photo', $employee))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
     public function test_employee_photo_path_is_hidden_from_serialized_employee_data(): void

@@ -8,11 +8,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\UserProfile;
-use App\Http\Requests\UserRequest;    
+use App\Rules\ProfileImage;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use App\Services\ValidationRulesService;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 
 class UserController
 {  
@@ -29,168 +28,50 @@ class UserController
             ->get();
     }
 
-    // public function signInProcess(Request $request) {
-    //     $validator = Validator::make($request->all(), [
-    //         'email' => 'required|email',
-    //         'password' => 'required',
-    //     ]);
-
-    //     if ($validator->fails()) {
-    //         return redirect('/user/login')
-    //             ->withErrors($validator)
-    //             ->withInput();
-    //     }
-
-    //     $user = DB::table('users')
-    //         ->select('id')
-    //         ->where('email', $request->email)
-    //         ->where('password', $request->password)
-    //         ->first();
-
-    //     if (isset($user)) {
-    //         session(['user_id' => $user->id]);
-            
-    //         return redirect('/');
-    //     } else {
-    //         return redirect('/user/login')
-    //             ->withErrors(['search' => 'Invalid email or password'])
-    //             ->withInput();
-    //     }
-    // }
-
-    /**
-     * Handle user sign-in process.
-     */
     public function signinProcess(Request $request)
     {
-        \Log::debug('Login attempt started:', [
-            'username' => $request->username,
-            'csrf_token' => $request->_token,
-            'session_id' => session()->getId(),
-            'all_input' => $request->all()
+        $credentials = $request->validate([
+            'username' => 'required|string|max:255',
+            'password' => 'required|string|min:6',
         ]);
 
         try {
-            $request->validate([
-                'username' => 'required|string|max:255',
-                'password' => 'required|min:6',
-            ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            // Check if it's a CSRF token mismatch (419 error)
-            if ($e->getMessage() === 'CSRF token mismatch.' || 
-                str_contains($e->getMessage(), 'CSRF') ||
-                $e->status === 419) {
-                \Log::warning('CSRF token mismatch during login:', [
-                    'username' => $request->username,
-                    'session_id' => session()->getId(),
-                    'csrf_token' => $request->_token
-                ]);
-                
+            $user = User::where('username', $credentials['username'])->first();
+
+            if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+                \Log::warning('Login failed');
+
                 return redirect('/user/login')
-                    ->withErrors(['csrf' => 'Session expired. Please try again.'])
-                    ->withInput();
-            }
-            
-            // Re-throw other validation errors
-            throw $e;
-        }
-
-        try {
-            $user = User::where('username', $request->username)->first();
-            
-            if (!$user) {
-                \Log::warning('Login failed - User not found:', ['username' => $request->username]);
-                return redirect('/user/login')
-                    ->withErrors(['username' => 'Invalid username'])
-                    ->withInput();
+                    ->withErrors($user ? ['password' => 'Invalid password'] : ['username' => 'Invalid username'])
+                    ->withInput($request->only('username'));
             }
 
-            // Get fresh user data to ensure we have the latest password hash
-            $user = $user->fresh();
-            
-            // Detailed debug logging
-            \Log::debug('Login attempt details:', [
-                'username' => $user->username,
-                'provided_password' => $request->password,
-                'stored_hash' => $user->password,
-                'hash_check' => Hash::check($request->password, $user->password),
-                'password_length' => strlen($request->password),
-                'hash_length' => strlen($user->password)
-            ]);
+            Auth::login($user);
+            // SessionGuard has already migrated the session ID.
+            session()->regenerateToken();
+            session(['last_activity' => now()->timestamp]);
+            \Log::info('Login successful', ['user_id' => $user->id]);
 
-            // Try manual password verification
-            if (Hash::check($request->password, $user->password)) {
-                Auth::login($user);
-                
-                // Initialize session tracking for all users
-                session(['last_activity' => now()->timestamp]);
-                
-                // Set session timeout to 5 minutes if user needs to change password
-                if ($user->request_change_pass) {
-                    config(['session.lifetime' => 5]);
-                    session(['force_password_change' => true]);
-                    
-                    \Log::info('Login successful with force password change:', [
-                        'username' => $user->username,
-                        'user_id' => $user->id,
-                        'session_timeout' => '5 minutes'
-                    ]);
-                    
-                    return redirect('/')->with('warning', 'You must change your password within 5 minutes or your session will expire.');
-                }
-                
-                \Log::info('Login successful:', [
-                    'username' => $user->username,
-                    'user_id' => $user->id
-                ]);
+            if ($user->request_change_pass) {
+                config(['session.lifetime' => 5]);
+                session(['force_password_change' => true]);
 
-                return redirect('/')->with('success', 'Login successful!');
+                return redirect('/')->with('warning', 'You must change your password within 5 minutes or your session will expire.');
             }
 
-            \Log::warning('Login failed - Invalid password:', [
-                'username' => $request->username,
-                'password_verification_failed' => true
-            ]);
-
-            return redirect('/user/login')
-                ->withErrors(['password' => 'Invalid password'])
-                ->withInput();
-                
+            return redirect('/')->with('success', 'Login successful!');
         } catch (\Illuminate\Http\Exceptions\ThrottleRequestsException $e) {
-            // Handle rate limiting
-            \Log::warning('Login rate limited:', [
-                'username' => $request->username,
-                'ip' => $request->ip()
-            ]);
-            
+            \Log::warning('Login rate limited');
+
             return redirect('/user/login')
                 ->withErrors(['throttle' => 'Too many login attempts. Please try again later.'])
-                ->withInput();
-                
+                ->withInput($request->only('username'));
         } catch (\Exception $e) {
-            // Handle any other unexpected errors, including 419 CSRF errors
-            if ($e->getCode() === 419 || str_contains($e->getMessage(), 'CSRF')) {
-                \Log::warning('CSRF token mismatch during login (catch block):', [
-                    'username' => $request->username,
-                    'session_id' => session()->getId(),
-                    'error' => $e->getMessage()
-                ]);
-                
-                return redirect('/user/login')
-                    ->withErrors(['csrf' => 'Session expired. Please try again.'])
-                    ->withInput();
-            }
-            
-            // Log unexpected errors
-            \Log::error('Unexpected error during login:', [
-                'username' => $request->username,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-            
+            \Log::error('Unexpected error during login', ['exception_type' => $e::class]);
+
             return redirect('/user/login')
                 ->withErrors(['general' => 'An error occurred. Please try again.'])
-                ->withInput();
+                ->withInput($request->only('username'));
         }
     }
 
@@ -211,19 +92,11 @@ class UserController
         }
 
         $validated = $request->validate([
-            //'current_password' => ['required'],
             'new_password' => ['required', 'string', 'min:6'],
             'new_password_confirmation' => ['required', 'same:new_password'],
         ]);
 
-        // if (! Hash::check($validated['current_password'], $user->password)) {
-        //     throw ValidationException::withMessages([
-        //         'current_password' => __t('auth.current_password_incorrect', 'The current password is incorrect.'),
-        //     ]);
-        // }
-
-        $rawPassword = $validated['new_password'];
-        $user->password = Hash::make($rawPassword);
+        $user->password = Hash::make($validated['new_password']);
         $user->request_change_pass = false;
         $user->save();
 
@@ -237,39 +110,14 @@ class UserController
             ->with('status', __t('auth.password_changed_successfully', 'Password changed successfully.'));
     }
 
-    // public function store(UserRequest $request)
-    // {
-    //     User::create([
-    //         'username' => $request->username,
-    //         'email' => $request->email,
-    //         'password' => Hash::make($request->password),
-    //     ]);
-
-    //     return redirect()->back()->with('success', 'User added successfully!');
-    // }
     public function store(Request $request)
     {
-        // 1) Validation automatically runs here
-        //    If validation fails, it redirects back with errors
-        //$validated = $request->validated();
-        //$validated = $request->validate();
-        // $this->validate([
-        //     (new UserRequest())->rules()
-        //     // or just rely fully on the controller
-        // ]);
-        //$validator = Validator::make($request->all(), (new UserRequest())->rules());
-
-        $validator = Validator::make($request->all(), 
+        $validator = Validator::make($request->all(),
             ValidationRulesService::getUserCreationRules(),
             ValidationRulesService::getUserCreationMessages()
         );
 
-        \Log::debug("Request details:", [
-            'request' => $request->all()
-        ]);
-
         if ($validator->fails()) {
-            \Log::error("Validation failed: " . json_encode($validator->errors()));
             return response()->json([
                 'message' => 'Validation failed. Please check your input.',
                 'errors' => $validator->errors()
@@ -288,19 +136,12 @@ class UserController
                     'user_type_id'   => $request->user_type_id,
                     'user_status_id' => $request->user_status_id,
                 ]);
-                
-                \Log::debug("Creating user with username: " . $request->username);
-                \Log::debug("Hashed password: " . Hash::make($request->password));
 
                 // 3) Create the profile
                 // Determine a unique profile number
                 $requestedProfileNo = $request->input('profile_no');
                 if (empty($requestedProfileNo) || UserProfile::where('profile_no', $requestedProfileNo)->exists()) {
                     $generated = UserProfile::generateProfileNo();
-                    \Log::debug('Profile number generated/replaced', [
-                        'requested' => $requestedProfileNo,
-                        'generated' => $generated
-                    ]);
                     $requestedProfileNo = $generated;
                 }
 
@@ -321,10 +162,10 @@ class UserController
                 return $user;
             });
         } catch (\Exception $e) {
-            \Log::error("Error creating user and profile: " . $e->getMessage());
+            \Log::error('Error creating user and profile', ['exception_type' => $e::class]);
             return response()->json([
                 'message' => 'Error creating user and profile',
-                'error' => $e->getMessage()
+                'error' => 'Unable to complete the request.'
             ], 500);
         }
 
@@ -338,18 +179,12 @@ class UserController
     public function update(Request $request, $id)
     {
         // 1) Validate the request using centralized rules
-        $validator = Validator::make($request->all(), 
+        $validator = Validator::make($request->all(),
             ValidationRulesService::getUserUpdateRules($id),
             ValidationRulesService::getUserCreationMessages()
         );
 
-        \Log::debug("Update request details:", [
-            'request' => $request->all(),
-            'user_id' => $id
-        ]);
-
         if ($validator->fails()) {
-            \Log::error("Update validation failed: " . json_encode($validator->errors()));
             return response()->json([
                 'message' => 'Validation failed. Please check your input.',
                 'errors' => $validator->errors()
@@ -360,10 +195,10 @@ class UserController
             // 2) Find the user
             $user = User::findOrFail($id);
         } catch (\Exception $e) {
-            \Log::error("Error finding user: " . $e->getMessage());
+            \Log::error('Error finding user', ['exception_type' => $e::class]);
             return response()->json([
                 'message' => 'Error finding user',
-                'error' => $e->getMessage()
+                'error' => 'Unable to complete the request.'
             ], 404);
         }
 
@@ -388,10 +223,10 @@ class UserController
                 'sign_img'       => $request->sign_img       ?? '',
             ]);
         } catch (\Exception $e) {
-            \Log::error("Error updating user: " . $e->getMessage());
+            \Log::error('Error updating user', ['exception_type' => $e::class]);
             return response()->json([
                 'message' => 'Error updating user profile',
-                'error' => $e->getMessage()
+                'error' => 'Unable to complete the request.'
             ], 500);
         }
 
@@ -411,13 +246,12 @@ class UserController
      */
     public function changePassword(Request $request, $id)
     {
-        $validator = Validator::make($request->all(), 
+        $validator = Validator::make($request->all(),
             ValidationRulesService::getPasswordChangeRules(),
             ValidationRulesService::getPasswordChangeMessages()
         );
 
         if ($validator->fails()) {
-            \Log::error("Password validation failed: " . json_encode($validator->errors()));
             return response()->json([
                 'message' => 'Validation failed. Please check your input.',
                 'errors' => $validator->errors()
@@ -427,12 +261,7 @@ class UserController
         try {
             $user = User::findOrFail($id);
             
-            // Store the raw password for verification
-            $rawPassword = $request->new_password;
-            
-            // Update the password using Hash directly
-            $hashedPassword = Hash::make($rawPassword);
-            $user->password = $hashedPassword;
+            $user->password = Hash::make($request->new_password);
             
             // Set the request_change_pass flag based on the checkbox value
             $user->request_change_pass = $request->has('request_change_pass') && $request->request_change_pass;
@@ -440,15 +269,7 @@ class UserController
             $user->save();
 
             // Verify the password was stored correctly
-            $verificationCheck = Hash::check($rawPassword, $user->fresh()->password);
-            
-            \Log::debug("Password change details:", [
-                'user' => $user->username,
-                'raw_password' => $rawPassword,
-                'new_hash' => $hashedPassword,
-                'stored_hash' => $user->fresh()->password,
-                'verification_check' => $verificationCheck
-            ]);
+            $verificationCheck = Hash::check($request->new_password, $user->fresh()->password);
 
             if (!$verificationCheck) {
                 throw new \Exception('Password verification failed after change');
@@ -460,67 +281,49 @@ class UserController
             ], 200);
             
         } catch (\Exception $e) {
-            \Log::error("Error changing password: " . $e->getMessage());
+            \Log::error('Error changing password', ['exception_type' => $e::class]);
             return response()->json([
                 'message' => 'Error changing password',
-                'error' => $e->getMessage()
+                'error' => 'Unable to complete the request.'
             ], 500);
         }
+    }
+
+    private function profileImageData(mixed $file): ?string
+    {
+        if (! $file instanceof UploadedFile || ! $file->isValid() || $file->getSize() > ProfileImage::MAX_BYTES) {
+            return null;
+        }
+
+        return 'data:'.$file->getMimeType().';base64,'.base64_encode($file->get());
     }
 
     public function uploadAvatar(Request $request)
     {
         try {
-            \Log::debug('uploadAvatar request data (start)', [
-                'all_inputs' => $request->all(),
-                'hasFiles' => $request->allFiles(),
-                'all_keys' => array_keys($request->all()),
-            ]);
             // Get the authenticated user
             $user = Auth::user();
-            \Log::debug('Authenticated user for avatar upload', [
-                'user_id' => $user ? $user->id : null,
-                'username' => $user ? $user->username : null,
-            ]);
             
             // Accept multiple Slim payload shapes
             $base64Image = null;
 
             // 1) Preferred: JSON string under 'output'
             $outputJson = $request->input('output');
-            \Log::debug('Step 1: Checking for output JSON', ['outputJson' => $outputJson]);
-            if (!empty($outputJson)) {
+            if (is_string($outputJson) && $outputJson !== '') {
                 $decoded = json_decode($outputJson, true);
-                \Log::debug('Step 1: Decoded output JSON', ['decoded' => $decoded]);
                 if (is_array($decoded)) {
                     $base64Image = data_get($decoded, 'output.image')
                         ?? data_get($decoded, 'output.data')
                         ?? data_get($decoded, 'image')
                         ?? data_get($decoded, 'data');
-                    \Log::debug('Step 1: Extracted base64Image from output JSON', ['base64Image' => $base64Image]);
                     // Slim sometimes sends only a field name containing the actual base64 value
                     if (!$base64Image) {
                         $fieldName = data_get($decoded, 'output.field');
-                        \Log::debug('Step 1: No base64Image found, checking output.field', ['fieldName' => $fieldName]);
-                        if ($fieldName) {
+                        if (is_string($fieldName) && $fieldName !== '') {
                             $base64Image = $request->input($fieldName);
-                            \Log::debug('Step 1: Extracted base64Image from fieldName input', [
-                                'fieldName' => $fieldName,
-                                'base64Image' => $base64Image
-                            ]);
                             if (!$base64Image && $request->hasFile($fieldName)) {
                                 $file = $request->file($fieldName);
-                                \Log::debug('Step 1: Found file for fieldName', [
-                                    'fieldName' => $fieldName,
-                                    'file' => $file ? $file->getClientOriginalName() : null
-                                ]);
-                                $contents = file_get_contents($file->getRealPath());
-                                $mime = $file->getMimeType() ?: 'image/png';
-                                $base64Image = 'data:' . $mime . ';base64,' . base64_encode($contents);
-                                \Log::debug('Step 1: Created base64Image from file', [
-                                    'mime' => $mime,
-                                    'base64Image' => substr($base64Image, 0, 30) . '...'
-                                ]);
+                                $base64Image = $this->profileImageData($file);
                             }
                         }
                     }
@@ -530,16 +333,13 @@ class UserController
             // 2) Alternate field name used by Slim: 'input'
             if (!$base64Image) {
                 $inputJson = $request->input('input');
-                \Log::debug('Step 2: Checking for input JSON', ['inputJson' => $inputJson]);
-                if (!empty($inputJson)) {
+                if (is_string($inputJson) && $inputJson !== '') {
                     $decoded = json_decode($inputJson, true);
-                    \Log::debug('Step 2: Decoded input JSON', ['decoded' => $decoded]);
                     if (is_array($decoded)) {
                         $base64Image = data_get($decoded, 'output.image')
                             ?? data_get($decoded, 'output.data')
                             ?? data_get($decoded, 'image')
                             ?? data_get($decoded, 'data');
-                        \Log::debug('Step 2: Extracted base64Image from input JSON', ['base64Image' => $base64Image]);
                     }
                 }
             }
@@ -547,11 +347,6 @@ class UserController
             // 3) Raw field 'image' or 'avatar'
             if (!$base64Image) {
                 $base64Image = $request->input('image') ?? $request->input('avatar');
-                \Log::debug('Step 3: Checking raw image/avatar fields', [
-                    'image' => $request->input('image'),
-                    'avatar' => $request->input('avatar'),
-                    'base64Image' => $base64Image
-                ]);
             }
 
             // 4) File upload scenario (Slim can send a file under 'slim' key)
@@ -560,18 +355,7 @@ class UserController
                 ($request->hasFile('slim') || $request->hasFile('avatar'))
             ) {
                 $file = $request->file('slim') ?? $request->file('avatar');
-                \Log::debug('Step 4: Checking file upload', [
-                    'hasFile_slim' => $request->hasFile('slim'),
-                    'hasFile_avatar' => $request->hasFile('avatar'),
-                    'file' => $file ? $file->getClientOriginalName() : null
-                ]);
-                $contents = file_get_contents($file->getRealPath());
-                $mime = $file->getMimeType() ?: 'image/png';
-                $base64Image = 'data:' . $mime . ';base64,' . base64_encode($contents);
-                \Log::debug('Step 4: Created base64Image from uploaded file', [
-                    'mime' => $mime,
-                    'base64Image' => substr($base64Image, 0, 30) . '...'
-                ]);
+                $base64Image = $this->profileImageData($file);
             }
 
             if (empty($base64Image)) {
@@ -579,6 +363,10 @@ class UserController
                     'success' => false,
                     'message' => 'No image data provided'
                 ], 400);
+            }
+
+            if (Validator::make(['avatar' => $base64Image], ['avatar' => new ProfileImage])->fails()) {
+                return response()->json(['success' => false, 'message' => 'Invalid avatar image'], 422);
             }
 
             // Update user's profile with base64 image data
@@ -595,10 +383,10 @@ class UserController
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Avatar upload error: ' . $e->getMessage());
+            \Log::error('Avatar upload error', ['exception_type' => $e::class]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error uploading avatar: ' . $e->getMessage()
+                'message' => 'Error uploading avatar'
             ], 500);
         }
     }
@@ -606,11 +394,6 @@ class UserController
     public function uploadSignature(Request $request)
     {
         try {
-            \Log::debug('uploadSignature request data (start)', [
-                'all_inputs' => $request->all(),
-                'hasFiles' => $request->allFiles(),
-                'all_keys' => array_keys($request->all()),
-            ]);
 
             $user = Auth::user();
             if (!$user) {
@@ -623,7 +406,7 @@ class UserController
             $base64Image = null;
 
             $outputJson = $request->input('output');
-            if (!empty($outputJson)) {
+            if (is_string($outputJson) && $outputJson !== '') {
                 $decoded = json_decode($outputJson, true);
                 if (is_array($decoded)) {
                     $base64Image = data_get($decoded, 'output.image')
@@ -632,13 +415,11 @@ class UserController
                         ?? data_get($decoded, 'data');
                     if (!$base64Image) {
                         $fieldName = data_get($decoded, 'output.field');
-                        if ($fieldName) {
+                        if (is_string($fieldName) && $fieldName !== '') {
                             $base64Image = $request->input($fieldName);
                             if (!$base64Image && $request->hasFile($fieldName)) {
                                 $file = $request->file($fieldName);
-                                $contents = file_get_contents($file->getRealPath());
-                                $mime = $file->getMimeType() ?: 'image/png';
-                                $base64Image = 'data:' . $mime . ';base64,' . base64_encode($contents);
+                                $base64Image = $this->profileImageData($file);
                             }
                         }
                     }
@@ -647,7 +428,7 @@ class UserController
 
             if (!$base64Image) {
                 $inputJson = $request->input('input');
-                if (!empty($inputJson)) {
+                if (is_string($inputJson) && $inputJson !== '') {
                     $decoded = json_decode($inputJson, true);
                     if (is_array($decoded)) {
                         $base64Image = data_get($decoded, 'output.image')
@@ -664,9 +445,7 @@ class UserController
 
             if (!$base64Image && ($request->hasFile('signature') || $request->hasFile('slim'))) {
                 $file = $request->file('signature') ?? $request->file('slim');
-                $contents = file_get_contents($file->getRealPath());
-                $mime = $file->getMimeType() ?: 'image/png';
-                $base64Image = 'data:' . $mime . ';base64,' . base64_encode($contents);
+                $base64Image = $this->profileImageData($file);
             }
 
             if (empty($base64Image)) {
@@ -674,6 +453,10 @@ class UserController
                     'success' => false,
                     'message' => 'No image data provided'
                 ], 400);
+            }
+
+            if (Validator::make(['signature' => $base64Image], ['signature' => new ProfileImage])->fails()) {
+                return response()->json(['success' => false, 'message' => 'Invalid signature image'], 422);
             }
 
             $user->profile()->update([
@@ -689,10 +472,10 @@ class UserController
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Signature upload error: ' . $e->getMessage());
+            \Log::error('Signature upload error', ['exception_type' => $e::class]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error uploading signature: ' . $e->getMessage()
+                'message' => 'Error uploading signature'
             ], 500);
         }
     }
@@ -721,10 +504,10 @@ class UserController
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Avatar delete error: ' . $e->getMessage());
+            \Log::error('Avatar delete error', ['exception_type' => $e::class]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error deleting avatar: ' . $e->getMessage()
+                'message' => 'Error deleting avatar'
             ], 500);
         }
     }
@@ -753,10 +536,10 @@ class UserController
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Signature delete error: ' . $e->getMessage());
+            \Log::error('Signature delete error', ['exception_type' => $e::class]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error deleting signature: ' . $e->getMessage()
+                'message' => 'Error deleting signature'
             ], 500);
         }
     }
@@ -792,10 +575,10 @@ class UserController
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Nickname update error: ' . $e->getMessage());
+            \Log::error('Nickname update error', ['exception_type' => $e::class]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error updating nickname: ' . $e->getMessage()
+                'message' => 'Error updating nickname'
             ], 500);
         }
     }
@@ -810,7 +593,7 @@ class UserController
     {
         try {
             $validator = Validator::make($request->all(), [
-                'current_password' => 'required',
+                'current_password' => 'required|string',
                 'new_password' => 'required|string|min:8',
                 'confirm_password' => 'required|same:new_password',
             ]);
@@ -848,10 +631,10 @@ class UserController
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Password change error: ' . $e->getMessage());
+            \Log::error('Password change error', ['exception_type' => $e::class]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error changing password: ' . $e->getMessage()
+                'message' => 'Error changing password'
             ], 500);
         }
     }

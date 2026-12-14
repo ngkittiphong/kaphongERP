@@ -38,7 +38,7 @@ class BranchController
             'phone' => 'required|string|max:20',
             'mobile' => 'required|string|max:20',
             'fax' => 'nullable|string|max:20',
-            'email' => 'required|email|max:255',
+            'email' => 'bail|required|string|max:255|not_regex:/[\r\n]/|email',
             'website' => 'nullable|url|max:255',
         ]);
 
@@ -97,7 +97,7 @@ class BranchController
                 'phone' => 'nullable|string|max:20',
                 'mobile' => 'nullable|string|max:20',
                 'fax' => 'nullable|string|max:20',
-                'email' => 'nullable|email|max:255',
+                'email' => 'bail|nullable|string|max:255|not_regex:/[\r\n]/|email',
                 'website' => 'nullable|url|max:255',
             ]);
 
