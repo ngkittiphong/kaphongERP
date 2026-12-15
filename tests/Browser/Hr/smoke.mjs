@@ -132,6 +132,25 @@ async function checkHrPages(tab, viewport, useSidebar) {
     assert.deepEqual(failures, [], 'Every HR page must show a heading and its own content.');
 }
 
+async function checkDashboardLanguage(tab) {
+    for (const [locale, title, label] of [['th', 'แดชบอร์ด', 'ยอดขาย'], ['en', 'Dashboard', 'Sales']]) {
+        await tab.locator('#tab-settings a').click({ timeout: 10000 });
+        const [response] = await Promise.all([
+            tab.waitForResponse(r => r.url() === new URL('/language/switch', baseUrl).href && r.request().method() === 'POST', { timeout: 10000 }),
+            tab.locator('#settings .language-option[data-locale="' + locale + '"]').click({ timeout: 10000 }),
+        ]);
+        assert.equal(response.status(), 200);
+        await tab.locator('html[lang="' + locale + '"] .main-container .page-title')
+            .filter({ hasText: title }).first().waitFor({ timeout: 15000 });
+        await tab.locator('.list-feed').getByText(label, { exact: true }).first().waitFor({ timeout: 8000 });
+        const reload = await tab.reload();
+        assert.equal(reload.status(), 200);
+        assert.equal(await tab.locator('html').getAttribute('lang'), locale);
+        assert.equal((await tab.locator('.main-container .page-title').first().innerText()).trim(), title);
+    }
+    console.log('Verified English to Thai to English with dashboard reloads and database cache.');
+}
+
 async function checkErpComponents(tab) {
     async function openMenu(name) {
         const response = await tab.goto(new URL('/menu/menu_' + name, baseUrl).href);
@@ -181,6 +200,7 @@ try {
 
     await signIn(page, 'hr-browser-admin');
     await page.setViewportSize({ width: 1440, height: 900 });
+    await checkDashboardLanguage(page);
     await checkErpComponents(page);
     const userManagementResponse = await page.goto(new URL('/menu/menu_user', baseUrl).href);
     assert.equal(userManagementResponse.status(), 200);

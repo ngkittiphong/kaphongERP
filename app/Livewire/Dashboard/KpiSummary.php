@@ -50,8 +50,8 @@ class KpiSummary extends Component
         $this->totals = $data['totals'] ?? [];
         $this->currencyCode = $data['currency'] ?? '';
         $lastUpdated = $data['last_updated'] ?? null;
-        $this->lastUpdatedHuman = $lastUpdated instanceof Carbon
-            ? $lastUpdated->diffForHumans()
+        $this->lastUpdatedHuman = $lastUpdated !== null
+            ? Carbon::createFromTimestamp($lastUpdated)->diffForHumans()
             : null;
     }
 }

@@ -14,6 +14,7 @@ use App\Models\UserProfile;
 use App\Models\Warehouse;
 use App\Models\WarehouseStatus;
 use App\Services\Hr\AttendanceIngestor;
+use App\Services\TranslationService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\HrPermissionSeeder;
 use Database\Seeders\UserStatusesSeeder;
@@ -48,6 +49,8 @@ if (User::query()->exists()) {
 app(UserTypesSeeder::class)->run();
 app(UserStatusesSeeder::class)->run();
 app(HrPermissionSeeder::class)->run();
+app(TranslationService::class)->set('dashboard.title', 'th', 'แดชบอร์ด');
+app(TranslationService::class)->set('dashboard.performance.sales', 'th', 'ยอดขาย');
 
 $admin = User::query()->create([
     'username' => 'hr-browser-admin',

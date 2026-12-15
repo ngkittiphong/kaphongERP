@@ -67,7 +67,7 @@ class DashboardService
                     'active_branches' => (int) $activeBranches,
                 ],
                 'currency' => currency_code(),
-                'last_updated' => Carbon::now(),
+                'last_updated' => now()->getTimestamp(),
             ];
         });
     }
@@ -225,7 +225,8 @@ class DashboardService
     }
 
     /**
-     * Latest activity collections (transfers, stock checks, user updates).
+     * Cache only scalar display data. The database cache disallows PHP objects,
+     * and full user models would also cache credentials and profile images.
      */
     public function getActivityStream(User $user): array
     {
@@ -236,20 +237,43 @@ class DashboardService
         return $this->cache->remember($cacheKey, $cacheTtl, function () use ($limit) {
             return [
                 'transfers' => TransferSlip::query()
-                    ->with(['status', 'warehouseOrigin', 'warehouseDestination'])
+                    ->with(['status:id,name', 'warehouseOrigin:id,name', 'warehouseDestination:id,name'])
                     ->orderBy('updated_at', 'desc')
                     ->limit($limit)
-                    ->get(),
+                    ->get(['id', 'transfer_slip_number', 'transfer_slip_status_id', 'warehouse_origin_id', 'warehouse_destination_id', 'updated_at'])
+                    ->map(fn (TransferSlip $slip) => [
+                        'id' => $slip->id,
+                        'number' => $slip->transfer_slip_number,
+                        'status' => $slip->status?->name ?? __t('dashboard.labels.pending', 'Pending'),
+                        'origin' => $slip->warehouseOrigin?->name ?? __t('dashboard.labels.unknown_warehouse', 'Unknown warehouse'),
+                        'destination' => $slip->warehouseDestination?->name ?? __t('dashboard.labels.unknown_warehouse', 'Unknown warehouse'),
+                        'updated_at' => $slip->updated_at?->getTimestamp(),
+                    ])->all(),
                 'stock_checks' => CheckStockReport::query()
-                    ->with('warehouse')
+                    ->with('warehouse:id,name')
                     ->orderBy('datetime_create', 'desc')
                     ->limit($limit)
-                    ->get(),
+                    ->get(['id', 'warehouse_id', 'closed', 'datetime_create'])
+                    ->map(fn (CheckStockReport $report) => [
+                        'id' => $report->id,
+                        'warehouse' => $report->warehouse?->name ?? __t('dashboard.labels.unknown_warehouse', 'Unknown warehouse'),
+                        'status' => $report->closed
+                            ? __t('dashboard.labels.closed', 'Closed')
+                            : __t('dashboard.labels.open', 'Open'),
+                        'performed_at' => $report->datetime_create?->getTimestamp(),
+                    ])->all(),
                 'user_events' => User::query()
-                    ->with(['profile', 'status'])
+                    ->with(['profile:user_id,fullname_en,fullname_th', 'status:id,name'])
                     ->orderBy('updated_at', 'desc')
                     ->limit($limit)
-                    ->get(),
+                    ->get(['id', 'username', 'user_status_id', 'updated_at'])
+                    ->map(fn (User $event) => [
+                        'id' => $event->id,
+                        'username' => $event->username,
+                        'name' => $event->profile?->fullname_en ?? $event->profile?->fullname_th ?? $event->username,
+                        'status' => $event->status?->name ?? 'Active',
+                        'occurred_at' => $event->updated_at?->getTimestamp(),
+                    ])->all(),
             ];
         });
     }
@@ -323,7 +347,8 @@ class DashboardService
      */
     private function cacheKey(string $section, int $userId): string
     {
-        return sprintf('dashboard:%s:user:%d', $section, $userId);
+        // Bypass legacy object payloads and keep translated labels in their own locale.
+        return sprintf('dashboard:v2:%s:%s:user:%d', app()->getLocale(), $section, $userId);
     }
 
     private function calculateSalesTotal(Carbon $from, Carbon $to): float

@@ -13,7 +13,7 @@ require __DIR__.'/hr.php';
 //------------------Root Route--------------------------------
 Route::get('/', function () {
     return view('index');
-})->middleware(['auth', \App\Http\Middleware\ForcePasswordChange::class, 'permission:menu.dashboard']);
+})->middleware(['auth', \App\Http\Middleware\ForcePasswordChange::class, \App\Http\Middleware\SetLocale::class, 'permission:menu.dashboard']);
 
 //------------------User Route--------------------------------
 Route::get('/user/login', function () {

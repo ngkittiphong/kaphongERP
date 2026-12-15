@@ -3,6 +3,7 @@
 namespace App\Livewire\Dashboard;
 
 use App\Services\Dashboard\DashboardService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -47,42 +48,19 @@ class ActivityStream extends Component
 
         $data = $this->dashboard->getActivityStream($user);
 
-        $this->transfers = collect($data['transfers'] ?? [])
-            ->map(function ($slip) {
-                return [
-                    'id' => $slip->id,
-                    'number' => $slip->transfer_slip_number,
-                    'status' => optional($slip->status)->name ?? __t('dashboard.labels.pending', 'Pending'),
-                    'origin' => optional($slip->warehouseOrigin)->name ?? __t('dashboard.labels.unknown_warehouse', 'Unknown warehouse'),
-                    'destination' => optional($slip->warehouseDestination)->name ?? __t('dashboard.labels.unknown_warehouse', 'Unknown warehouse'),
-                    'updated_at' => optional($slip->updated_at)?->diffForHumans(),
-                ];
-            })
-            ->toArray();
+        $this->transfers = $this->withRelativeTime($data['transfers'], 'updated_at');
+        $this->stockChecks = $this->withRelativeTime($data['stock_checks'], 'performed_at');
+        $this->userEvents = $this->withRelativeTime($data['user_events'], 'occurred_at');
+    }
 
-        $this->stockChecks = collect($data['stock_checks'] ?? [])
-            ->map(function ($report) {
-                return [
-                    'id' => $report->id,
-                    'warehouse' => optional($report->warehouse)->name ?? __t('dashboard.labels.unknown_warehouse', 'Unknown warehouse'),
-                    'status' => $report->closed
-                        ? __t('dashboard.labels.closed', 'Closed')
-                        : __t('dashboard.labels.open', 'Open'),
-                    'performed_at' => optional($report->datetime_create)?->diffForHumans(),
-                ];
-            })
-            ->toArray();
+    private function withRelativeTime(array $items, string $field): array
+    {
+        return array_map(static function (array $item) use ($field): array {
+            if ($item[$field] !== null) {
+                $item[$field] = Carbon::createFromTimestamp($item[$field])->diffForHumans();
+            }
 
-        $this->userEvents = collect($data['user_events'] ?? [])
-            ->map(function ($event) {
-                return [
-                    'id' => $event->id,
-                    'username' => $event->username,
-                    'name' => $event->profile->fullname_en ?? $event->profile->fullname_th ?? $event->username,
-                    'status' => optional($event->status)->name ?? 'Active',
-                    'occurred_at' => optional($event->updated_at)?->diffForHumans(),
-                ];
-            })
-            ->toArray();
+            return $item;
+        }, $items);
     }
 }
