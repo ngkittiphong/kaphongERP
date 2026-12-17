@@ -21,6 +21,9 @@
         @elseif($showEditWarehouseForm && $warehouse)
             @include('livewire.warehouse.warehouse-detail_edit')
         @elseif($warehouse && $showEditWarehouseForm == false)
+            @error('general')
+                <div class="alert alert-danger" role="alert">{{ $message }}</div>
+            @enderror
             @include('livewire.warehouse.warehouse-detail_tab')
         @elseif($warehouse == null)
             <div class="panel-body">

@@ -447,24 +447,23 @@ class WarehouseDetail extends Component
 
     public function deleteWarehouse($warehouseId)
     {
+        $this->resetErrorBag('general');
         $warehouse = Warehouse::find($warehouseId);
-        if ($warehouse) {
-            // Set status to Delete (status 0)
-            $warehouse->update(['warehouse_status_id' => 0]);
-            
-            session()->flash('message', 'Warehouse deleted successfully!');
-            
-            // Reload the warehouse data to reflect changes
-            $this->loadWarehouse($warehouseId);
-            
-            // Dispatch events for success dialog and list update
-            $this->dispatch('warehouseDeleted', [
-                'message' => 'Warehouse deleted successfully!'
-            ]);
-            $this->dispatch('warehouseListUpdated');
-            
-            \Log::info("📡 Dispatching warehouseDeleted and warehouseListUpdated events");
+        if (! $warehouse) {
+            return;
         }
+
+        $result = (new WarehouseController())->destroy($warehouse)->getData();
+        if (! $result->success) {
+            $this->addError('general', $result->message);
+
+            return;
+        }
+
+        session()->flash('message', $result->message);
+        $this->loadWarehouse($warehouseId);
+        $this->dispatch('warehouseDeleted', message: $result->message);
+        $this->dispatch('warehouseListUpdated');
     }
 
     public function reactivateWarehouse($warehouseId)

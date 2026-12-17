@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Warehouse;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class WarehouseController
@@ -82,8 +83,16 @@ class WarehouseController
 
     public function destroy(Warehouse $warehouse)
     {
-        // Soft delete by setting status to Delete (status 0)
-        $warehouse->update(['warehouse_status_id' => 0]);
+        try {
+            $warehouse->update(['warehouse_status_id' => 0]);
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete warehouse. Please try again.',
+            ], 500);
+        }
 
         return response()->json([
             'success' => true,
