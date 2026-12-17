@@ -36,13 +36,13 @@ class UserController
         ]);
 
         try {
-            $user = User::where('username', $credentials['username'])->first();
+            $user = User::active()->firstWhere('username', $credentials['username']);
 
             if (! $user || ! Hash::check($credentials['password'], $user->password)) {
                 \Log::warning('Login failed');
 
                 return redirect('/user/login')
-                    ->withErrors($user ? ['password' => 'Invalid password'] : ['username' => 'Invalid username'])
+                    ->withErrors(['username' => __('auth.failed')])
                     ->withInput($request->only('username'));
             }
 
