@@ -94,7 +94,7 @@ class UserController
         $validated = $request->validate([
             // The forced-change form follows login. Verify the old password if a client sends it.
             'current_password' => ['sometimes', 'required', 'string', 'current_password'],
-            'new_password' => ['required', 'string', 'min:6'],
+            'new_password' => ['required', 'string', 'min:8'],
             'new_password_confirmation' => ['required', 'same:new_password'],
         ]);
 
@@ -183,7 +183,9 @@ class UserController
         // 1) Validate the request using centralized rules
         $validator = Validator::make($request->all(),
             ValidationRulesService::getUserUpdateRules($id),
-            ValidationRulesService::getUserCreationMessages()
+            array_replace(ValidationRulesService::getUserCreationMessages(), [
+                'nickname.max' => __('user-management.nickname_max', locale: session('locale')),
+            ])
         );
 
         if ($validator->fails()) {

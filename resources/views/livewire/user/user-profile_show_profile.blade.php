@@ -45,7 +45,7 @@
         </div>
         <div class="list-group list-group-lg list-group-borderless">
             <a href="#" class="list-group-item p-l-20">
-                <i class="icon-envelop3"></i>
+                <i class="icon-envelop3"></i> {{ $user->email }}
             </a>
             <a href="#" class="list-group-item p-l-20">
                 <i class="icon-phone2"></i>
