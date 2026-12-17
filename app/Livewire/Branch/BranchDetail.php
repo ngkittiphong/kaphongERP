@@ -69,7 +69,6 @@ class BranchDetail extends Component
             'contact_name' => 'nullable|string|max:100',
             'contact_email' => 'bail|nullable|string|max:100|not_regex:/[\r\n]/|email',
             'contact_mobile' => 'nullable|string|max:20',
-            'warehouseName' => 'required|string|max:255',
         ];
 
         // Add unique constraints for create operation
