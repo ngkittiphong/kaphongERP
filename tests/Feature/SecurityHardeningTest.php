@@ -63,11 +63,11 @@ class SecurityHardeningTest extends TestCase
         ];
         $this->withHeader('Authorization', 'Bearer '.$this->marker);
         $this->post('/user/signin_process', ['password' => 'wrong'.$this->marker] + $payload)
-            ->assertSessionHasErrors('password')
+            ->assertSessionHasErrors(['username' => __('auth.failed')])
             ->assertSessionHas('_old_input', ['username' => $this->user->username]);
         $this->assertGuest();
         $this->post('/user/signin_process', ['username' => 'missing'] + $payload)
-            ->assertSessionHasErrors('username');
+            ->assertSessionHasErrors(['username' => __('auth.failed')]);
         $this->post('/user/signin_process', ['password' => []] + $payload)
             ->assertSessionHasErrors('password')->assertSessionMissing('_old_input._token')
             ->assertSessionMissing('_old_input.api_key');

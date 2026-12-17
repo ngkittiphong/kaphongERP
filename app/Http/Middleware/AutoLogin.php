@@ -15,9 +15,11 @@ class AutoLogin
             env('AUTO_LOGIN_ENABLED', false) &&
             ! Auth::check()
         ) {
-            Auth::login(
-                User::firstWhere('username', config('app.auto_login_user', 'admin1'))
-            );
+            $user = User::active()->firstWhere('username', config('app.auto_login_user', 'admin1'));
+
+            if ($user) {
+                Auth::login($user);
+            }
         }
 
         return $next($request);

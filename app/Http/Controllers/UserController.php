@@ -36,13 +36,13 @@ class UserController
         ]);
 
         try {
-            $user = User::where('username', $credentials['username'])->first();
+            $user = User::active()->firstWhere('username', $credentials['username']);
 
             if (! $user || ! Hash::check($credentials['password'], $user->password)) {
                 \Log::warning('Login failed');
 
                 return redirect('/user/login')
-                    ->withErrors($user ? ['password' => 'Invalid password'] : ['username' => 'Invalid username'])
+                    ->withErrors(['username' => __('auth.failed')])
                     ->withInput($request->only('username'));
             }
 
@@ -94,7 +94,7 @@ class UserController
         $validated = $request->validate([
             // The forced-change form follows login. Verify the old password if a client sends it.
             'current_password' => ['sometimes', 'required', 'string', 'current_password'],
-            'new_password' => ['required', 'string', 'min:6'],
+            'new_password' => ['required', 'string', 'min:8'],
             'new_password_confirmation' => ['required', 'same:new_password'],
         ]);
 
