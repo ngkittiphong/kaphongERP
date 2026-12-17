@@ -126,22 +126,6 @@ class ProductDetail extends Component
                 $query->where('name', 'Active');
             })
             ->get();
-            
-        // Set default VAT and Withholding values for new products
-        if (!$productId) {
-            $defaultVat = Vat::where('name', 'VAT 0%')->first();
-            $defaultWithholding = Withholding::where('name', 'WH 0%')->first();
-            
-            if ($defaultVat) {
-                $this->buy_vat_id = $defaultVat->id;
-                $this->sale_vat_id = $defaultVat->id;
-            }
-            
-            if ($defaultWithholding) {
-                $this->buy_withholding_id = $defaultWithholding->id;
-                $this->sale_withholding_id = $defaultWithholding->id;
-            }
-        }
     }
 
     public function loadProduct($productId)
@@ -231,6 +215,11 @@ class ProductDetail extends Component
         $this->buyPriceExVat = 0.00;
         $this->sale_price = 0.00;
         $this->product_status_id = 1; // Set default to Active status
+
+        $defaultVatId = $this->vats->firstWhere('name', 'VAT 0%')?->id;
+        $defaultWithholdingId = $this->withholdings->firstWhere('name', 'WH 0%')?->id;
+        $this->buy_vat_id = $this->sale_vat_id = $defaultVatId;
+        $this->buy_withholding_id = $this->sale_withholding_id = $defaultWithholdingId;
         
         $this->product = null;
         $this->dispatch('addProduct');
