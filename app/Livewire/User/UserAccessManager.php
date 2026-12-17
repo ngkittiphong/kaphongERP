@@ -79,7 +79,6 @@ class UserAccessManager extends Component
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         session()->flash('permissionMessage', __('User roles updated.'));
-        $this->loadUser($this->user->id);
     }
 
     public function updatedAssignedPermissions(): void
@@ -100,7 +99,6 @@ class UserAccessManager extends Component
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         session()->flash('permissionMessage', __('User permissions updated.'));
-        $this->loadUser($this->user->id);
     }
 
     public function render()

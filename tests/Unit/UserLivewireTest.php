@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+use App\Livewire\User\UserAccessManager;
 use App\Livewire\User\UserProfile;
 use App\Models\User;
 use App\Models\UserProfile as UserProfileModel;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class UserLivewireTest extends TestCase
 {
@@ -75,6 +77,41 @@ class UserLivewireTest extends TestCase
             ->assertSet('user.id', $this->user->id)
             ->assertSet('user.username', 'testuser')
             ->assertSet('user.email', 'test@example.com');
+    }
+
+    public function test_role_and_direct_permission_changes_persist_when_sent_together(): void
+    {
+        $target = $this->createTestUser([
+            'username' => 'access-target',
+            'email' => 'access-target@example.com',
+            'user_status_id' => $this->userStatus->id,
+            'user_type_id' => $this->userType->id,
+        ]);
+        $rolePermission = Permission::findOrCreate('menu.products', 'web');
+        $directPermission = Permission::findOrCreate('menu.warehouse', 'web');
+        $role = Role::findOrCreate('product_viewer', 'web')->givePermissionTo($rolePermission);
+        $form = ['userId' => $target->id];
+
+        Livewire::test(UserAccessManager::class, $form)
+            ->update(updates: [
+                'assignedRoles' => [$role->name],
+                'assignedPermissions' => [$directPermission->name],
+            ])
+            ->assertHasNoErrors();
+
+        $target = $target->fresh();
+        $this->assertTrue($target->can($rolePermission->name));
+        $this->assertTrue($target->can($directPermission->name));
+
+        Livewire::test(UserAccessManager::class, $form)
+            ->assertSet('assignedRoles', [$role->name])
+            ->assertSet('assignedPermissions', [$directPermission->name])
+            ->update(updates: ['assignedRoles' => [], 'assignedPermissions' => []])
+            ->assertHasNoErrors();
+
+        Livewire::test(UserAccessManager::class, $form)
+            ->assertSet('assignedRoles', [])
+            ->assertSet('assignedPermissions', []);
     }
 
     #[Test]

@@ -22,7 +22,7 @@
                 <div class="col-md-6">
                     <h6 class="text-semibold">{{ __t('permissions.roles', 'Roles') }}</h6>
                     <p class="text-muted text-size-small">{{ __t('permissions.assign_roles_hint', 'Assign one or more roles to this user.') }}</p>
-                    <select class="form-control" multiple size="8" wire:model="assignedRoles" wire:key="roles-{{ $user->id }}" aria-describedby="access-role-help">
+                    <select class="form-control" multiple size="8" wire:model.live="assignedRoles" wire:key="roles-{{ $user->id }}" aria-describedby="access-role-help">
                         @foreach ($availableRoles as $role)
                             <option value="{{ $role->name }}">{{ ucfirst($role->name) }}</option>
                         @endforeach
@@ -39,7 +39,7 @@
                 <div class="col-md-6">
                     <h6 class="text-semibold">{{ __t('permissions.direct_permissions', 'Direct Permissions') }}</h6>
                     <p class="text-muted text-size-small">{{ __t('permissions.assign_permissions_hint', 'Grant or revoke permissions outside of role membership.') }}</p>
-                    <select class="form-control" multiple size="8" wire:model="assignedPermissions" wire:key="perms-{{ $user->id }}" aria-describedby="access-permission-help">
+                    <select class="form-control" multiple size="8" wire:model.live="assignedPermissions" wire:key="perms-{{ $user->id }}" aria-describedby="access-permission-help">
                         @foreach ($availablePermissions as $permission)
                             <option value="{{ $permission->name }}">{{ $permission->name }}</option>
                         @endforeach
