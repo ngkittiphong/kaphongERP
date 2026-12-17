@@ -127,14 +127,6 @@ class PermissionManager extends Component
         session()->flash('permissionMessage', __('Role deleted.'));
     }
 
-    public function updatedUserRoles($value, $key): void
-    {
-        $userId = (int) $key;
-        $roles = $value ?? [];
-
-        $this->syncUserRoles($userId, $roles);
-    }
-
     public function syncUserRoles(int $userId, array $roles): void
     {
         $user = User::find($userId);

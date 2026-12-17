@@ -183,7 +183,9 @@ class UserController
         // 1) Validate the request using centralized rules
         $validator = Validator::make($request->all(),
             ValidationRulesService::getUserUpdateRules($id),
-            ValidationRulesService::getUserCreationMessages()
+            array_replace(ValidationRulesService::getUserCreationMessages(), [
+                'nickname.max' => __('user-management.nickname_max', locale: session('locale')),
+            ])
         );
 
         if ($validator->fails()) {

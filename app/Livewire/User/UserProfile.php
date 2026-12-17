@@ -59,6 +59,7 @@ class UserProfile extends Component
     {
         \Log::info("loadUserProfile");
         $this->showEditProfileForm = false;
+        $this->resetValidation();
         $this->user = User::with('profile')->find($userId) ?? null;
         
         // Always populate core user properties first
@@ -264,7 +265,9 @@ class UserProfile extends Component
     }
 
     public function updateUserAndProfile()
-    {   
+    {
+        $this->resetValidation();
+
         // Create a Request instance with the validated data
         $request = new Request([
                 'username'             => $this->username,
@@ -289,7 +292,13 @@ class UserProfile extends Component
         // Instantiate the controller and call its update method
         $controller = app(\App\Http\Controllers\UserController::class);
         $response = $controller->update($request, $this->user->id);
-               
+
+        if ($response->status() === 422) {
+            $this->setErrorBag($response->getData(true)['errors']);
+
+            return;
+        }
+
         if ($response->status() === 200) {
             session()->flash('message', 'User & Profile updated successfully!');
             \Log::info("✅ Profile updated successfully!");
@@ -301,7 +310,6 @@ class UserProfile extends Component
         } else {
             // Get error message from response
             $errorData = json_decode($response->getContent(), true);
-           //$errorMessage = $errorData['message'] ?? 'Failed to update user & profile.';
             $errorMessage = $errorData['error'] ?? 'Failed to update user & profile.';
             // Add errors to form validation
             if (isset($errorData['error'])) {

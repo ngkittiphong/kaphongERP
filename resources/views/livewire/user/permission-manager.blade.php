@@ -118,9 +118,11 @@
                                 </td>
                                 <td>{{ $user->email }}</td>
                                 <td>
-                                    <select class="form-control" multiple size="4" wire:model="userRoles.{{ $user->id }}" aria-describedby="role-help-{{ $user->id }}">
+                                    <select class="form-control" multiple size="4"
+                                        x-on:change="$wire.syncUserRoles({{ $user->id }}, Array.from($event.target.selectedOptions, option => option.value))"
+                                        aria-describedby="role-help-{{ $user->id }}">
                                         @foreach ($roles as $role)
-                                            <option value="{{ $role->name }}">{{ ucfirst($role->name) }}</option>
+                                            <option value="{{ $role->name }}" @selected(in_array($role->name, $userRoles[$user->id], true))>{{ ucfirst($role->name) }}</option>
                                         @endforeach
                                     </select>
                                     <p id="role-help-{{ $user->id }}" class="text-muted text-size-small m-t-5">
