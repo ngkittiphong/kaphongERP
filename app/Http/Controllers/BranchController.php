@@ -140,20 +140,18 @@ class BranchController
                 ], 400);
             }
 
-            // Soft delete by setting deleted_at and branch_status_id to 0 (deleted)
-            $branch->update([
-                'deleted_at' => now(),
-                'branch_status_id' => 0
-            ]);
+            $branch->delete();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Branch deleted successfully'
             ]);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error deleting branch: ' . $e->getMessage()
+                'message' => 'Failed to delete branch. Please try again.'
             ], 500);
         }
     }
