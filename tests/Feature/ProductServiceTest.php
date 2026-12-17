@@ -273,7 +273,7 @@ class ProductServiceTest extends TestCase
     #[\PHPUnit\Framework\Attributes\Test]
     public function it_can_soft_delete_a_product()
     {
-        $deleteStatus = ProductStatus::create(['name' => 'Delete']);
+        $this->assertDatabaseHas('product_statuses', ['id' => 0, 'name' => 'Delete']);
         
         // Create a product
         $product = Product::create([
@@ -294,7 +294,10 @@ class ProductServiceTest extends TestCase
         $this->assertEquals('Product deleted successfully.', $result['message']);
         
         $product->refresh();
-        $this->assertEquals($deleteStatus->id, $product->product_status_id);
+        $this->assertEquals(0, $product->product_status_id);
+        $this->assertFalse($this->productService->getAllProducts()->contains($product));
+        $this->assertTrue($this->productService->searchProducts($product->sku_number)->isEmpty());
+        $this->assertTrue($this->productService->getProductsByGroup($product->product_group_id)->isEmpty());
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
