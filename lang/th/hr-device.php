@@ -97,6 +97,7 @@ return [
     'source_pull' => 'ดึงข้อมูลย้อนหลัง',
     'source_push' => 'รับผ่าน HTTP',
     'source_stream' => 'รับแบบสด',
+    'source_demo' => 'ข้อมูลจำลอง',
     'operation_failed' => 'ดำเนินการกับเครื่องไม่สำเร็จ ตรวจสอบประวัติการทำงานของเครื่อง',
     'sync_busy' => 'กำลังซิงค์ข้อมูลอยู่',
     'sync_complete' => 'ซิงค์สำเร็จ รับ :received รายการ เพิ่ม :inserted รายการ',

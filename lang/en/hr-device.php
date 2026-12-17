@@ -97,6 +97,7 @@ return [
     'source_pull' => 'Historical pull',
     'source_push' => 'HTTP push',
     'source_stream' => 'Live stream',
+    'source_demo' => 'Demo data',
     'operation_failed' => 'The device operation failed. Check the device activity history.',
     'sync_busy' => 'Another synchronization is in progress.',
     'sync_complete' => 'Synchronization complete. :received accepted and :inserted added.',
