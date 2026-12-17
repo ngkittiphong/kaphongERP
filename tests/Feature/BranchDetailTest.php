@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Branch\BranchDetail;
+use App\Livewire\Branch\BranchList;
 use App\Models\Branch;
 use App\Models\BranchStatus;
 use App\Models\Company;
@@ -118,6 +119,45 @@ class BranchDetailTest extends TestCase
             'name' => 'Additional Warehouse',
             'main_warehouse' => false,
         ]);
+    }
+
+    public function test_branch_can_be_deleted_without_a_deleted_status_and_keeps_its_warehouse_history(): void
+    {
+        $branch = Branch::create([
+            'company_id' => $this->company->id,
+            'name_th' => 'Branch to delete',
+        ]);
+        $mainWarehouse = $branch->warehouses()->sole();
+        $nextBranchCode = Branch::generateBranchCode($this->company->id);
+        $this->assertDatabaseMissing('branch_statuses', ['id' => 0]);
+
+        Livewire::test(BranchList::class)->assertSee($branch->branch_code);
+        Livewire::test(BranchDetail::class)
+            ->call('loadBranch', $branch->id)
+            ->dispatch('deleteBranch', branchId: $branch->id)
+            ->assertHasNoErrors()
+            ->assertSet('branch', null)
+            ->assertDispatched('branchListRefreshRequested');
+
+        $this->assertSoftDeleted($branch);
+        Livewire::test(BranchList::class)->assertDontSee($branch->branch_code);
+        $this->assertSame($nextBranchCode, Branch::generateBranchCode($this->company->id));
+        $this->assertSame($mainWarehouse->getAttributes(), $mainWarehouse->fresh()->getAttributes());
+        $this->assertTrue($mainWarehouse->fresh()->branch->is($branch));
+    }
+
+    public function test_head_office_cannot_be_deleted(): void
+    {
+        $branch = $this->createBranch();
+        $branch->update(['is_head_office' => true]);
+
+        Livewire::test(BranchDetail::class)
+            ->call('loadBranch', $branch->id)
+            ->dispatch('deleteBranch', branchId: $branch->id)
+            ->assertHasErrors('general')
+            ->assertSee('Cannot delete head office branch');
+
+        $this->assertNotSoftDeleted($branch);
     }
 
     private function createBranch(): Branch

@@ -124,7 +124,7 @@ class Branch extends Model
         $companyId = $companyId ?? 1;
         $companyIdPadded = str_pad($companyId, 2, '0', STR_PAD_LEFT);
 
-        $sequence = static::where('company_id', $companyId)->count() + 1;
+        $sequence = static::withTrashed()->where('company_id', $companyId)->count() + 1;
         $sequencePadded = str_pad($sequence, 3, '0', STR_PAD_LEFT);
 
         return $prefix . $year . $month . $companyIdPadded . $sequencePadded;
